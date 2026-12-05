@@ -612,6 +612,30 @@ header {
 .data-table tbody tr.inactive {
   opacity: 0.4;
 }
+.data-table tbody tr.inactive.in-section {
+  opacity: 0.65;
+}
+.data-table tbody tr.inactive-divider td {
+  padding: 0.6rem 1rem;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--line-strong);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.data-table tbody tr.inactive-divider:hover td { color: var(--ink); }
+.data-table tbody tr.inactive-divider .chev { display: inline-block; width: 1.1em; }
+.data-table tbody tr.inactive-divider .hint {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+  margin-left: 0.6rem;
+}
 .data-table tbody tr:hover {
   background: rgba(0,0,0,0.02);
 }
@@ -1487,6 +1511,8 @@ const DEFAULT_DATA = {
 let state = loadState();
 let activeTab = 'einnahmen';
 let searchQueries = { einnahmen: '', positionen: '', versicherungen: '' };
+// Beendete/inaktive Verträge stehen in einer eigenen, einklappbaren Sektion am Tabellenende
+let showInactive = { versicherungen: false };
 let tableState = {
   einnahmen:      { sortBy: null, sortDir: 'asc', filters: {} },
   positionen:     { sortBy: null, sortDir: 'asc', filters: {} },
@@ -2022,13 +2048,13 @@ function renderVersicherungen() {
   items = applyTableState(items, 'versicherungen', monatlich);
   updateSortIndicators('versicherungen');
   updateFilterClear('versicherungen');
-  updateTableFooter('versicherungen', items);
+  updateTableFooter('versicherungen', items.filter(v => v.aktiv));
   if (items.length === 0) {
     tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Keine Verträge für diese Filter.</td></tr>';
     return;
   }
-  tbody.innerHTML = items.map(v => `
-    <tr class="${v.aktiv ? '' : 'inactive'}" data-id="${v.id}">
+  const rowHtml = v => `
+    <tr class="${v.aktiv ? '' : 'inactive in-section'}" data-id="${v.id}">
       <td class="col-checkbox"><span class="checkbox ${v.aktiv ? 'checked' : ''}" data-toggle="versicherungen" data-id="${v.id}"></span></td>
       <td><strong>${escapeHtml(v.versicherer)}</strong></td>
       <td>
@@ -2046,7 +2072,19 @@ function renderVersicherungen() {
         <button class="btn-ghost btn-danger" data-delete="versicherungen" data-id="${v.id}" title="Löschen">🗑️</button>
       </td>
     </tr>
-  `).join('');
+  `;
+  const aktive = items.filter(v => v.aktiv);
+  const beendet = items.filter(v => !v.aktiv);
+  const open = showInactive.versicherungen || Boolean(q);
+  let html = aktive.map(rowHtml).join('');
+  if (beendet.length) {
+    html += `
+    <tr class="inactive-divider" data-inactive-toggle="versicherungen" title="${open ? 'Einklappen' : 'Ausklappen'}">
+      <td colspan="9"><span class="chev">${open ? '▾' : '▸'}</span>Beendet / inaktiv · ${beendet.length} ${beendet.length === 1 ? 'Vertrag' : 'Verträge'}<span class="hint">${open ? 'zählen nicht in die Summe' : 'anzeigen'}</span></td>
+    </tr>`;
+    if (open) html += beendet.map(rowHtml).join('');
+  }
+  tbody.innerHTML = html;
 }
 
 function renderKonten(kontoFlow) {
@@ -2373,12 +2411,23 @@ document.body.addEventListener('click', (e) => {
     return;
   }
 
+  // Sektion „Beendet / inaktiv" ein-/ausklappen
+  const inactiveToggle = t.closest ? t.closest('[data-inactive-toggle]') : null;
+  if (inactiveToggle) {
+    const name = inactiveToggle.dataset.inactiveToggle;
+    showInactive[name] = !showInactive[name];
+    render();
+    return;
+  }
+
   // Toggle aktiv
   if (t.dataset.toggle) {
     const item = state[t.dataset.toggle].find(x => x.id === t.dataset.id);
     if (item) {
       pushHistory();
       item.aktiv = !item.aktiv;
+      // Frisch deaktivierter Vertrag soll nicht kommentarlos verschwinden
+      if (!item.aktiv && t.dataset.toggle in showInactive) showInactive[t.dataset.toggle] = true;
       saveState();
       render();
     }
