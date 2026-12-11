@@ -686,6 +686,19 @@ header {
 .cat-VersicherungSchutz { background: var(--cat-vers-schutz); }
 .cat-VersicherungSparen { background: var(--cat-vers-sparen); }
 
+.abo-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.abo-badge.pauschale { background: var(--cat-lebenshaltung); color: var(--ink); }
+.abo-badge.extra { background: var(--gold-soft); color: var(--gold); }
+#table-abos td:nth-child(2) { min-width: 200px; }
+#table-abos .filter-row select { max-width: 120px; }
+
 .kapb-badge {
   font-size: 0.7rem;
   padding: 0.15rem 0.5rem;
@@ -1161,6 +1174,7 @@ footer {
     <button class="tab-btn active" data-tab="einnahmen">Einnahmen <span class="count" id="cnt-einnahmen">0</span></button>
     <button class="tab-btn" data-tab="positionen">Ausgaben &amp; Sparen <span class="count" id="cnt-positionen">0</span></button>
     <button class="tab-btn" data-tab="versicherungen">Versicherungen <span class="count" id="cnt-versicherungen">0</span></button>
+    <button class="tab-btn" data-tab="abos">Abos <span class="count" id="cnt-abos">0</span></button>
     <button class="tab-btn" data-tab="konten">Konto-Verteilung</button>
     <button class="tab-btn" data-tab="freistellungen">Freistellungsaufträge <span class="count" id="cnt-freistellungen">0</span></button>
     <button class="tab-btn" data-tab="kredit">Kreditablösung</button>
@@ -1337,6 +1351,75 @@ footer {
     </div>
   </div>
 
+  <!-- Abos -->
+  <div class="tab-content" data-content="abos">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <input type="search" class="search-box" id="search-abos" placeholder="Suchen…">
+        <span class="section-desc" style="margin:0" id="abo-upcoming"></span>
+      </div>
+      <button class="btn" data-add="abo">+ Neues Abo</button>
+    </div>
+    <div class="section-desc" style="margin: 0 0 0.75rem;">Jedes Abo zählt genau einmal: Geht es von einem Konto ab, das per Umbuchung gefüllt wird (z.&nbsp;B. die Lebenshaltungs-Pauschale), steckt es schon in dieser Pauschale und zählt nicht zusätzlich in die Ausgaben. Alle anderen Abos zählen als „extra“.</div>
+    <div class="data-table-wrap">
+      <table class="data-table" id="table-abos">
+        <thead>
+          <tr>
+            <th class="col-checkbox"></th>
+            <th class="sortable" data-sort-table="abos" data-sort-key="bezeichnung"><span class="col-flex">Bezeichnung<span class="sort-ind"></span></span></th>
+            <th class="sortable" data-sort-table="abos" data-sort-key="zahlweg"><span class="col-flex">Zahlweg<span class="sort-ind"></span></span></th>
+            <th class="sortable" data-sort-table="abos" data-sort-key="quellkonto"><span class="col-flex">Quellkonto<span class="sort-ind"></span></span></th>
+            <th class="col-num sortable" data-sort-table="abos" data-sort-key="betrag"><span class="col-flex">Betrag<span class="sort-ind"></span></span></th>
+            <th class="sortable" data-sort-table="abos" data-sort-key="proJahr"><span class="col-flex">Frequenz<span class="sort-ind"></span></span></th>
+            <th class="col-num sortable" data-sort-table="abos" data-sort-key="monatlich"><span class="col-flex">Monatlich<span class="sort-ind"></span></span></th>
+            <th class="sortable" data-sort-table="abos" data-sort-key="naechste"><span class="col-flex">Verlängerung<span class="sort-ind"></span></span></th>
+            <th class="col-actions"></th>
+          </tr>
+          <tr class="filter-row">
+            <th></th>
+            <th><input type="text" data-filter-table="abos" data-filter-col="bezeichnung" placeholder="filter…"></th>
+            <th><select data-filter-table="abos" data-filter-col="zahlweg"><option value="">alle</option></select></th>
+            <th>
+              <select data-filter-table="abos" data-filter-col="zaehlt">
+                <option value="">alle</option>
+                <option value="extra">extra</option>
+                <option value="pauschale">in Pauschale</option>
+              </select>
+            </th>
+            <th></th>
+            <th>
+              <select data-filter-table="abos" data-filter-col="proJahr">
+                <option value="">alle</option>
+                <option value="12">monatlich</option>
+                <option value="4">quartalsweise</option>
+                <option value="2">halbjährlich</option>
+                <option value="1">jährlich</option>
+              </select>
+            </th>
+            <th></th>
+            <th></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="table-footer">
+        <span class="tf-summary">
+          <span class="tf-count" id="tf-count-abos">0</span> Abos
+          <span class="sep">·</span>
+          Σ <span class="tf-sum" id="tf-sum-abos">0,00 €</span> / Monat
+          <span class="sep">·</span>
+          davon extra <span class="tf-sum" id="tf-extra-abos">0,00 €</span>
+          <span class="sep">·</span>
+          in Pauschale <span class="tf-sum" id="tf-pauschale-abos">0,00 €</span>
+        </span>
+        <span class="tf-filter-clear hidden" id="filter-clear-abos">
+          Filter aktiv · <a data-clear-filters="abos">alle löschen</a>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <!-- Konten -->
   <div class="tab-content" data-content="konten">
     <div class="data-table-wrap">
@@ -1502,6 +1585,7 @@ const DEFAULT_DATA = {
     { id: 'p1', aktiv: false, bezeichnung: 'Beispiel Ausgabe', kategorie: 'Sonstiges', quellkonto: GIRO, zielkonto: '', betrag: 0, proJahr: 12, kommentar: 'Verbinde mit deiner Drive-JSON' },
   ],
   freistellungen: [],
+  abos: [],
   versicherungen: [
     { id: 'v1', aktiv: false, versicherer: 'Beispiel', bezeichnung: 'Beispiel Versicherung', vertragsnummer: '', vn: '', vp: '', kapitalbildend: false, quellkonto: 'ING DiBa Giro', betrag: 0, proJahr: 12, kommentar: 'Verbinde mit deiner Drive-JSON' },
   ],
@@ -1510,13 +1594,14 @@ const DEFAULT_DATA = {
 // ─────────────  STATE  ─────────────
 let state = loadState();
 let activeTab = 'einnahmen';
-let searchQueries = { einnahmen: '', positionen: '', versicherungen: '' };
+let searchQueries = { einnahmen: '', positionen: '', versicherungen: '', abos: '' };
 // Beendete/inaktive Verträge stehen in einer eigenen, einklappbaren Sektion am Tabellenende
-let showInactive = { versicherungen: false };
+let showInactive = { versicherungen: false, abos: false };
 let tableState = {
   einnahmen:      { sortBy: null, sortDir: 'asc', filters: {} },
   positionen:     { sortBy: null, sortDir: 'asc', filters: {} },
   versicherungen: { sortBy: null, sortDir: 'asc', filters: {} },
+  abos:           { sortBy: null, sortDir: 'asc', filters: {} },
 };
 
 function loadState() {
@@ -1563,6 +1648,7 @@ function migrateState(s) {
   }
   if (!s.konten) s.konten = KONTEN_DEFAULT.slice();
   if (!Array.isArray(s.freistellungen)) s.freistellungen = [];
+  if (!Array.isArray(s.abos)) s.abos = [];
   return s;
 }
 
@@ -1621,6 +1707,39 @@ function monatlich(item) {
   return (Number(item.betrag) || 0) * (Number(item.proJahr) || 0) / 12;
 }
 
+// ─────────────  ABOS: Quellkonto-Regel  ─────────────
+// Konten, die per Umbuchung gefüllt werden (aktive Position mit diesem Zielkonto, z. B. die
+// Lebenshaltungs-Pauschale). Ein Abo, das von so einem Konto abgeht, ist über die Umbuchung
+// schon in den Ausgaben enthalten und darf nicht noch einmal gezählt werden.
+function pauschalKonten() {
+  return new Set(state.positionen.filter(p => p.aktiv && p.zielkonto).map(p => p.zielkonto));
+}
+function aboInPauschale(a, konten) {
+  return (konten || pauschalKonten()).has(a.quellkonto);
+}
+// Nächste Verlängerung: gespeichertes Datum, im Rhythmus der Frequenz in die Zukunft gerollt
+function aboNaechste(a) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.naechste || '');
+  if (!m) return '';
+  const y = Number(m[1]), mo = Number(m[2]) - 1, d = Number(m[3]);
+  const step = 12 / (Number(a.proJahr) || 12);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const at = k => {
+    const first = new Date(y, mo + step * k, 1);
+    const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    return new Date(first.getFullYear(), first.getMonth(), Math.min(d, dim));
+  };
+  let k = 0, dt = at(0);
+  while (dt < today && k < 1200) { k++; dt = at(k); }
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+function tageBis(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - today) / 86400000);
+}
+
 function compute() {
   const sumE = state.einnahmen.reduce((s, e) => s + monatlich(e), 0);
 
@@ -1633,7 +1752,13 @@ function compute() {
   const versSchutz = state.versicherungen.filter(v => !v.kapitalbildend).reduce((s, v) => s + monatlich(v), 0);
   const versSparen = state.versicherungen.filter(v => v.kapitalbildend).reduce((s, v) => s + monatlich(v), 0);
 
-  const laufendSum = sumByCat.Lebenshaltung + sumByCat.Wohnen + sumByCat.Mobilität + sumByCat.Kinder + sumByCat.Sonstiges;
+  // Abos: nur die zählen zusätzlich, die nicht schon über eine Pauschale finanziert sind
+  const abos = state.abos || [];
+  const pKonten = pauschalKonten();
+  const abosExtra = abos.filter(a => !aboInPauschale(a, pKonten)).reduce((s, a) => s + monatlich(a), 0);
+  const abosPauschale = abos.filter(a => aboInPauschale(a, pKonten)).reduce((s, a) => s + monatlich(a), 0);
+
+  const laufendSum = sumByCat.Lebenshaltung + sumByCat.Wohnen + sumByCat.Mobilität + sumByCat.Kinder + sumByCat.Sonstiges + abosExtra;
   const versSum = versSchutz + versSparen;
   const sumA = laufendSum + versSum + sumByCat.Kredit + sumByCat.Sparen + sumByCat.Rücklage;
   const saldo = sumE - sumA;
@@ -1651,9 +1776,12 @@ function compute() {
   state.versicherungen.forEach(v => {
     if (kontoFlow[v.quellkonto]) kontoFlow[v.quellkonto].abfluss += monatlich(v);
   });
+  abos.forEach(a => {
+    if (kontoFlow[a.quellkonto]) kontoFlow[a.quellkonto].abfluss += monatlich(a);
+  });
 
   return {
-    sumE, sumA, saldo, sumByCat, versSchutz, versSparen,
+    sumE, sumA, saldo, sumByCat, versSchutz, versSparen, abosExtra, abosPauschale,
     laufendSum, versSum,
     vorsorgeSum: versSum + sumByCat.Kredit + sumByCat.Sparen + sumByCat.Rücklage,
     kontoFlow,
@@ -1691,6 +1819,7 @@ function render() {
   document.getElementById('cnt-einnahmen').textContent = state.einnahmen.length;
   document.getElementById('cnt-positionen').textContent = state.positionen.length;
   document.getElementById('cnt-versicherungen').textContent = state.versicherungen.length;
+  document.getElementById('cnt-abos').textContent = (state.abos || []).length;
   document.getElementById('cnt-freistellungen').textContent = (state.freistellungen || []).length;
 
   // Tables
@@ -1698,6 +1827,7 @@ function render() {
   renderEinnahmen();
   renderPositionen();
   renderVersicherungen();
+  renderAbos();
   renderKonten(c.kontoFlow);
   renderFreistellungen();
   if (typeof renderKredit === 'function') renderKredit();
@@ -1776,6 +1906,7 @@ const BREAKDOWN_GROUPS = [
   { key: 'Mobilität',      label: 'Mobilität',              color: '#92b876' },
   { key: 'Kinder',         label: 'Kinder & Familie',       color: '#d093b3' },
   { key: 'Sonstiges',      label: 'Sonstiges',              color: '#a8a29e' },
+  { key: 'Abos',           label: 'Abos (extra)',           color: '#c9a66b' },
   { key: 'Vers-Schutz',    label: 'Versicherungen (Schutz)', color: '#9b7fb8' },
   { key: 'Vers-Sparen',    label: 'Versicherungen (Kapital)', color: '#7a92c7' },
   { key: 'Kredit',         label: 'Kredite & Tilgung',       color: '#c97a7a' },
@@ -1792,6 +1923,7 @@ function renderBreakdown(c) {
     Mobilität:     c.sumByCat.Mobilität,
     Kinder:        c.sumByCat.Kinder,
     Sonstiges:     c.sumByCat.Sonstiges,
+    Abos:          c.abosExtra,
     'Vers-Schutz': c.versSchutz,
     'Vers-Sparen': c.versSparen,
     Kredit:        c.sumByCat.Kredit,
@@ -1887,6 +2019,10 @@ function navigateToCategory(key) {
     activeTab = 'versicherungen';
     tableState.versicherungen.filters = { kapitalbildend: key === 'Vers-Sparen' ? 'kapital' : 'schutz' };
     searchQueries.versicherungen = '';
+  } else if (key === 'Abos') {
+    activeTab = 'abos';
+    tableState.abos.filters = { zaehlt: 'extra' };
+    searchQueries.abos = '';
   } else {
     activeTab = 'positionen';
     tableState.positionen.filters = { kategorie: key };
@@ -1896,7 +2032,7 @@ function navigateToCategory(key) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.dataset.content === activeTab));
   // Clear search inputs visually
-  ['einnahmen', 'positionen', 'versicherungen'].forEach(t => {
+  ['einnahmen', 'positionen', 'versicherungen', 'abos'].forEach(t => {
     const inp = document.getElementById('search-' + t);
     if (inp && t === activeTab) inp.value = '';
   });
@@ -1921,10 +2057,11 @@ function applyTableState(items, tableName, sortValueFn) {
       if (col === 'vnvp') cell = (item.vn || '') + ' ' + (item.vp || '');
       else if (col === 'kapitalbildend') cell = item.kapitalbildend ? 'kapital' : 'schutz';
       else if (col === 'proJahr') cell = String(item.proJahr);
+      else if (col === 'zaehlt') cell = aboInPauschale(item) ? 'pauschale' : 'extra';
       else cell = item[col];
       cell = String(cell ?? '').toLowerCase();
       // exact match for selects
-      if (col === 'kategorie' || col === 'zielkonto' || col === 'quellkonto' || col === 'konto' || col === 'versicherer' || col === 'kapitalbildend' || col === 'proJahr') {
+      if (col === 'kategorie' || col === 'zielkonto' || col === 'quellkonto' || col === 'konto' || col === 'versicherer' || col === 'kapitalbildend' || col === 'proJahr' || col === 'zahlweg' || col === 'zaehlt') {
         return cell === v;
       }
       // substring for text inputs
@@ -1938,6 +2075,7 @@ function applyTableState(items, tableName, sortValueFn) {
       let av, bv;
       if (ts.sortBy === 'monatlich') { av = sortValueFn(a); bv = sortValueFn(b); }
       else if (ts.sortBy === 'kapitalbildend') { av = a.kapitalbildend ? 1 : 0; bv = b.kapitalbildend ? 1 : 0; }
+      else if (ts.sortBy === 'naechste') { av = aboNaechste(a) || '9999-99-99'; bv = aboNaechste(b) || '9999-99-99'; }
       else { av = a[ts.sortBy]; bv = b[ts.sortBy]; }
       if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
       return String(av || '').localeCompare(String(bv || ''), 'de', { sensitivity: 'base' }) * dir;
@@ -2087,8 +2225,86 @@ function renderVersicherungen() {
   tbody.innerHTML = html;
 }
 
+function renderAbos() {
+  const tbody = document.querySelector('#table-abos tbody');
+  if (!tbody) return;
+  const all = state.abos || [];
+  const pKonten = pauschalKonten();
+  const q = searchQueries.abos.toLowerCase();
+  let items = all.filter(a => {
+    if (q && !(a.bezeichnung || '').toLowerCase().includes(q) && !(a.zahlweg || '').toLowerCase().includes(q) && !(a.kommentar || '').toLowerCase().includes(q) && !(a.quellkonto || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  items = applyTableState(items, 'abos', monatlich);
+  updateSortIndicators('abos');
+  updateFilterClear('abos');
+  const aktive = items.filter(a => a.aktiv);
+  const beendet = items.filter(a => !a.aktiv);
+  updateTableFooter('abos', aktive);
+  const sumIf = pred => aktive.filter(pred).reduce((s, a) => s + monatlich(a), 0);
+  document.getElementById('tf-extra-abos').textContent = fmtEur(sumIf(a => !aboInPauschale(a, pKonten)));
+  document.getElementById('tf-pauschale-abos').textContent = fmtEur(sumIf(a => aboInPauschale(a, pKonten)));
+
+  // Hinweis: Verlängerungen in den nächsten 30 Tagen (über alle aktiven Abos, unabhängig vom Filter)
+  const bald = all.filter(a => a.aktiv).map(a => ({ a, tage: tageBis(aboNaechste(a)) })).filter(x => x.tage !== null && x.tage >= 0 && x.tage <= 30);
+  const upcoming = document.getElementById('abo-upcoming');
+  if (upcoming) {
+    upcoming.textContent = bald.length
+      ? `Nächste 30 Tage: ${bald.length} ${bald.length === 1 ? 'Verlängerung' : 'Verlängerungen'} · ${fmtEur(bald.reduce((s, x) => s + (Number(x.a.betrag) || 0), 0))}`
+      : '';
+  }
+
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Keine Abos für diese Filter.</td></tr>';
+    return;
+  }
+  const dash = '<span style="color: var(--ink-soft);">—</span>';
+  const rowHtml = a => {
+    const inP = aboInPauschale(a, pKonten);
+    const next = a.aktiv ? aboNaechste(a) : '';
+    const tage = tageBis(next);
+    const soon = tage !== null && tage >= 0 && tage <= 30;
+    let termin = dash;
+    if (!a.aktiv && a.endet) termin = `<span style="color: var(--ink-muted); font-size: 0.85rem;">läuft aus am ${fmtDateDe(a.endet)}</span>`;
+    else if (next) termin = `<span style="${soon ? 'color: var(--warning); font-weight: 600;' : ''}">${fmtDateDe(next)}</span>`;
+    return `
+    <tr class="${a.aktiv ? '' : 'inactive in-section'}" data-id="${a.id}">
+      <td class="col-checkbox"><span class="checkbox ${a.aktiv ? 'checked' : ''}" data-toggle="abos" data-id="${a.id}"></span></td>
+      <td>
+        <div>${escapeHtml(a.bezeichnung)}</div>
+        ${a.kommentar ? `<div style="font-size: 0.75rem; color: var(--ink-soft); margin-top: 0.15rem; font-style: italic;">${escapeHtml(a.kommentar)}</div>` : ''}
+      </td>
+      <td style="font-size: 0.85rem; color: var(--ink-muted);">${a.zahlweg ? escapeHtml(a.zahlweg) : dash}</td>
+      <td style="font-size: 0.85rem; color: var(--ink-muted);">
+        <div>${a.quellkonto ? escapeHtml(a.quellkonto) : dash}</div>
+        <div style="margin-top: 0.2rem;"><span class="abo-badge ${inP ? 'pauschale' : 'extra'}" title="${inP ? 'Steckt schon in der Umbuchung auf dieses Konto – zählt nicht zusätzlich in die Ausgaben' : 'Zählt zusätzlich in die Ausgaben'}">${inP ? 'in Pauschale' : 'extra'}</span></div>
+      </td>
+      <td class="col-num">${fmtEur(a.betrag)}</td>
+      <td>${freqLabel(a.proJahr)}</td>
+      <td class="col-num"><strong>${fmtEur(monatlich(a))}</strong></td>
+      <td>${termin}</td>
+      <td class="col-actions">
+        <button class="btn-ghost" data-edit="abos" data-id="${a.id}" title="Bearbeiten">✏️</button>
+        <button class="btn-ghost btn-danger" data-delete="abos" data-id="${a.id}" title="Löschen">🗑️</button>
+      </td>
+    </tr>`;
+  };
+  const open = showInactive.abos || Boolean(q);
+  let html = aktive.map(rowHtml).join('');
+  if (beendet.length) {
+    html += `
+    <tr class="inactive-divider" data-inactive-toggle="abos" title="${open ? 'Einklappen' : 'Ausklappen'}">
+      <td colspan="9"><span class="chev">${open ? '▾' : '▸'}</span>Gekündigt / inaktiv · ${beendet.length} ${beendet.length === 1 ? 'Abo' : 'Abos'}<span class="hint">${open ? 'zählen nicht in die Summe' : 'anzeigen'}</span></td>
+    </tr>`;
+    if (open) html += beendet.map(rowHtml).join('');
+  }
+  tbody.innerHTML = html;
+}
+
 function renderKonten(kontoFlow) {
   const tbody = document.querySelector('#table-konten tbody');
+  const aboByKonto = {};
+  (state.abos || []).forEach(a => { aboByKonto[a.quellkonto] = (aboByKonto[a.quellkonto] || 0) + monatlich(a); });
   const hints = {
     'ING DiBa Giro':                              { owner: 'gemeinsam', hint: 'Hauptkonto – alle Einnahmen rein, alle Ausgaben raus' },
     'bunq Lebenshaltungskonto':                   { owner: 'gemeinsam', hint: 'Pauschale für tägliche Ausgaben' },
@@ -2116,7 +2332,7 @@ function renderKonten(kontoFlow) {
       <td class="col-num" style="color: var(--accent);">${f.zufluss > 0 ? '+ ' + fmtEur(f.zufluss) : dash}</td>
       <td class="col-num" style="color: var(--warning);">${f.abfluss > 0 ? '– ' + fmtEur(f.abfluss) : dash}</td>
       <td class="col-num" style="color: ${nettoColor}; font-weight: 600;">${Math.abs(netto) < 0.01 ? dash : (netto >= 0 ? '+ ' : '– ') + fmtEur(Math.abs(netto))}</td>
-      <td style="color: var(--ink-muted); font-size: 0.85rem;">${meta.hint}</td>
+      <td style="color: var(--ink-muted); font-size: 0.85rem;">${meta.hint}${aboByKonto[k] > 0 ? `${meta.hint ? ' · ' : ''}davon Abos ${fmtEur(aboByKonto[k])}` : ''}</td>
     </tr>`;
   }).join('');
 }
@@ -2136,8 +2352,11 @@ function populateFilterDropdowns() {
   // Versicherungen — Versicherer (uniq from data)
   const versicherer = [...new Set(state.versicherungen.map(v => v.versicherer).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
   fillSelect('select[data-filter-table="versicherungen"][data-filter-col="versicherer"]', versicherer, tableState.versicherungen.filters.versicherer);
+  // Abos — Zahlweg (uniq from data)
+  const zahlwege = [...new Set((state.abos || []).map(a => a.zahlweg).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  fillSelect('select[data-filter-table="abos"][data-filter-col="zahlweg"]', zahlwege, tableState.abos.filters.zahlweg);
   // Restore other selects
-  ['einnahmen', 'positionen', 'versicherungen'].forEach(tn => {
+  ['einnahmen', 'positionen', 'versicherungen', 'abos'].forEach(tn => {
     Object.entries(tableState[tn].filters).forEach(([col, val]) => {
       const sel = document.querySelector(`select[data-filter-table="${tn}"][data-filter-col="${col}"]`);
       const inp = document.querySelector(`input[data-filter-table="${tn}"][data-filter-col="${col}"]`);
@@ -2212,6 +2431,21 @@ function getFieldConfigs() {
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
     },
+    abo: {
+      title: 'Abo',
+      sub: 'Kündbare Dienste und Mitgliedschaften. Das Quellkonto entscheidet, ob das Abo extra zählt oder schon in einer Pauschale steckt.',
+      fields: [
+        { name: 'aktiv', label: 'Aktiv (verlängert sich, zählt im Cashflow)', type: 'checkbox', default: true },
+        { name: 'bezeichnung', label: 'Bezeichnung', type: 'text', required: true, placeholder: 'z.B. iCloud+ 2 TB' },
+        { name: 'zahlweg', label: 'Zahlweg', type: 'text', paired: true, placeholder: 'Apple, PayPal, Kreditkarte …' },
+        { name: 'quellkonto', label: 'Quellkonto (wo wird abgebucht)', type: 'select', options: kontoOptions(false), default: GIRO, paired: true },
+        { name: 'betrag', label: 'Betrag (€)', type: 'number', step: '0.01', required: true, paired: true },
+        { name: 'proJahr', label: 'Frequenz', type: 'select', options: FREQUENZEN, default: 12, paired: true },
+        { name: 'naechste', label: 'Nächste Verlängerung', type: 'date', paired: true },
+        { name: 'endet', label: 'Läuft aus am (wenn gekündigt)', type: 'date', paired: true },
+        { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
+      ],
+    },
     freistellung: {
       title: 'Freistellungsauftrag',
       sub: 'Was beim Institut eingestellt ist und was davon schon verbraucht wurde.',
@@ -2232,6 +2466,7 @@ const COLLECTION_MAP = {
   position: { collection: 'positionen', config: 'position', idPrefix: 'p' },
   versicherung: { collection: 'versicherungen', config: 'versicherung', idPrefix: 'v' },
   freistellung: { collection: 'freistellungen', config: 'freistellung', idPrefix: 'f' },
+  abo: { collection: 'abos', config: 'abo', idPrefix: 'a' },
 };
 
 function openModal(type, item = null) {
@@ -2468,6 +2703,7 @@ document.body.addEventListener('click', (e) => {
     if (tn === 'einnahmen') renderEinnahmen();
     else if (tn === 'positionen') renderPositionen();
     else if (tn === 'versicherungen') renderVersicherungen();
+    else if (tn === 'abos') renderAbos();
     return;
   }
 
@@ -2479,6 +2715,7 @@ document.body.addEventListener('click', (e) => {
     if (tn === 'einnahmen') renderEinnahmen();
     else if (tn === 'positionen') renderPositionen();
     else if (tn === 'versicherungen') renderVersicherungen();
+    else if (tn === 'abos') renderAbos();
     return;
   }
 
@@ -2503,6 +2740,7 @@ document.body.addEventListener('input', (e) => {
     if (tn === 'einnahmen') renderEinnahmen();
     else if (tn === 'positionen') renderPositionen();
     else if (tn === 'versicherungen') renderVersicherungen();
+    else if (tn === 'abos') renderAbos();
   }
 });
 document.body.addEventListener('change', (e) => {
@@ -2514,11 +2752,12 @@ document.body.addEventListener('change', (e) => {
     if (tn === 'einnahmen') renderEinnahmen();
     else if (tn === 'positionen') renderPositionen();
     else if (tn === 'versicherungen') renderVersicherungen();
+    else if (tn === 'abos') renderAbos();
   }
 });
 
 // Search inputs
-['einnahmen', 'positionen', 'versicherungen'].forEach(name => {
+['einnahmen', 'positionen', 'versicherungen', 'abos'].forEach(name => {
   const inp = document.getElementById('search-' + name);
   if (!inp) return;
   inp.addEventListener('input', () => {
@@ -2526,6 +2765,7 @@ document.body.addEventListener('change', (e) => {
     if (name === 'einnahmen') renderEinnahmen();
     else if (name === 'positionen') renderPositionen();
     else if (name === 'versicherungen') renderVersicherungen();
+    else if (name === 'abos') renderAbos();
   });
 });
 
@@ -2685,6 +2925,36 @@ async function exportToExcel() {
   wsVers['!freeze'] = { xSplit: 0, ySplit: 1 };
   XLSX.utils.book_append_sheet(wb, wsVers, 'Versicherungen');
 
+  // ─── Abos sheet ───
+  const aboList = state.abos || [];
+  const aboKonten = pauschalKonten();
+  const aboHeaders = ['Aktiv', 'Bezeichnung', 'Zahlweg', 'Quellkonto', 'Zählung', 'Betrag', 'Pro Jahr', 'Monatlich', 'Nächste Verlängerung', 'Läuft aus am', 'Kommentar'];
+  const aboAoA = [aboHeaders, ...aboList.map(a => [
+    a.aktiv ? 'ja' : 'nein', a.bezeichnung, a.zahlweg || '', a.quellkonto || '',
+    aboInPauschale(a, aboKonten) ? 'in Pauschale' : 'extra',
+    Number(a.betrag) || 0, Number(a.proJahr) || 0, null,
+    a.aktiv ? fmtDateDe(aboNaechste(a)) : '', fmtDateDe(a.endet || ''), a.kommentar || '',
+  ])];
+  const wsAbo = XLSX.utils.aoa_to_sheet(aboAoA);
+  for (let i = 0; i < aboList.length; i++) {
+    const r = i + 2;
+    wsAbo[`H${r}`] = { f: `IF(A${r}="ja",F${r}*G${r}/12,0)`, t: 'n', z: '#,##0.00 "€"' };
+    if (wsAbo[`F${r}`]) wsAbo[`F${r}`].z = '#,##0.00 "€"';
+  }
+  const aboTotalRow = aboList.length + 2;
+  wsAbo[`B${aboTotalRow}`] = { v: 'Σ Summe', t: 's' };
+  wsAbo[`H${aboTotalRow}`] = aboList.length
+    ? { f: `SUM(H2:H${aboTotalRow - 1})`, t: 'n', z: '#,##0.00 "€"' }
+    : { v: 0, t: 'n', z: '#,##0.00 "€"' };
+  wsAbo['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aboTotalRow - 1, c: 10 } });
+  styleHeaderRow(wsAbo, 11, [5, 6, 7]);
+  styleDataRows(wsAbo, 1, aboList.length, 11, [5, 6, 7], [10]);
+  applyStyleToRange(wsAbo, `B${aboTotalRow}:B${aboTotalRow}`, XSTYLE.totalLbl);
+  applyStyleToRange(wsAbo, `H${aboTotalRow}:H${aboTotalRow}`, XSTYLE.total);
+  wsAbo['!cols'] = [{wch: 7}, {wch: 38}, {wch: 20}, {wch: 26}, {wch: 14}, {wch: 12}, {wch: 10}, {wch: 12}, {wch: 20}, {wch: 14}, {wch: 40}];
+  wsAbo['!freeze'] = { xSplit: 0, ySplit: 1 };
+  XLSX.utils.book_append_sheet(wb, wsAbo, 'Abos');
+
   // ─── Konten sheet ───
   const konten = getKonten();
   const kontoAoA = [['Konto', 'Zufluss', 'Abfluss', 'Netto']];
@@ -2694,7 +2964,7 @@ async function exportToExcel() {
   konten.forEach((k, i) => {
     const r = i + 2;
     wsKonto[`B${r}`] = { f: `SUMIFS(Einnahmen!E:E,Einnahmen!F:F,A${r})+SUMIFS(Ausgaben!H:H,Ausgaben!E:E,A${r})`, t: 'n', z: '#,##0.00 "€"' };
-    wsKonto[`C${r}`] = { f: `SUMIFS(Ausgaben!H:H,Ausgaben!D:D,A${r})+SUMIFS(Versicherungen!K:K,Versicherungen!H:H,A${r})`, t: 'n', z: '#,##0.00 "€"' };
+    wsKonto[`C${r}`] = { f: `SUMIFS(Ausgaben!H:H,Ausgaben!D:D,A${r})+SUMIFS(Versicherungen!K:K,Versicherungen!H:H,A${r})+SUMIFS(Abos!H:H,Abos!D:D,A${r})`, t: 'n', z: '#,##0.00 "€"' };
     wsKonto[`D${r}`] = { f: `B${r}-C${r}`, t: 'n', z: '+ #,##0.00 "€";- #,##0.00 "€";0.00 "€"' };
   });
   const kontoTotalRow = konten.length + 2;
@@ -2726,7 +2996,7 @@ async function exportToExcel() {
   ws['B5'] = { f: `SUM(Einnahmen!E2:E${einLastData})`, t: 'n', z: '#,##0.00 "€"', s: XSTYLE.kpi };
   // Row 6: Ausgaben
   setCell(ws, 'A6', 'Ausgaben (monatlich)', XSTYLE.kpiLbl);
-  ws['B6'] = { f: `SUM(Ausgaben!H2:H${posLastData})+SUM(Versicherungen!K2:K${versLastData})`, t: 'n', z: '#,##0.00 "€"', s: { ...XSTYLE.kpi, font: { ...XSTYLE.kpi.font, color: { rgb: '8B2635' } } } };
+  ws['B6'] = { f: `SUM(Ausgaben!H2:H${posLastData})+SUM(Versicherungen!K2:K${versLastData})+SUMIFS(Abos!H:H,Abos!E:E,"extra")`, t: 'n', z: '#,##0.00 "€"', s: { ...XSTYLE.kpi, font: { ...XSTYLE.kpi.font, color: { rgb: '8B2635' } } } };
   // Row 7: Saldo (big)
   setCell(ws, 'A7', 'SALDO', { font: { bold: true, sz: 12, color: { rgb: '1A1A1A' }, name: 'Calibri' }, alignment: { horizontal: 'left', vertical: 'center' }, fill: { fgColor: { rgb: 'E8F0E9' } }, border: { top: { style: 'thin', color: { rgb: '2D5F3F' } }, bottom: { style: 'thin', color: { rgb: '2D5F3F' } } } });
   ws['B7'] = { f: 'B5-B6', t: 'n', z: '+ #,##0.00 "€";- #,##0.00 "€";0.00 "€"', s: { ...XSTYLE.saldoBig, fill: { fgColor: { rgb: 'E8F0E9' } }, border: { top: { style: 'thin', color: { rgb: '2D5F3F' } }, bottom: { style: 'thin', color: { rgb: '2D5F3F' } } } } };
@@ -2743,6 +3013,7 @@ async function exportToExcel() {
     ['Mobilität',                     'SUMIFS(Ausgaben!H:H,Ausgaben!C:C,"Mobilität")'],
     ['Kinder',                        'SUMIFS(Ausgaben!H:H,Ausgaben!C:C,"Kinder")'],
     ['Sonstiges',                     'SUMIFS(Ausgaben!H:H,Ausgaben!C:C,"Sonstiges")'],
+    ['Abos (extra, nicht in Pauschale)', 'SUMIFS(Abos!H:H,Abos!E:E,"extra")'],
     ['Versicherungen (Schutz)',       'SUMIFS(Versicherungen!K:K,Versicherungen!G:G,"nein")'],
     ['Versicherungen (kapitalbildend)','SUMIFS(Versicherungen!K:K,Versicherungen!G:G,"ja")'],
     ['Kredit',                        'SUMIFS(Ausgaben!H:H,Ausgaben!C:C,"Kredit")'],
@@ -2760,7 +3031,7 @@ async function exportToExcel() {
 
   // Footer note
   const noteRow = 11 + breakdown.length + 1;
-  setCell(ws, `A${noteRow}`, 'Alle Werte in Spalte B sind Formeln. Ändere Beträge in Einnahmen / Ausgaben / Versicherungen — alles rechnet sich neu.', XSTYLE.export);
+  setCell(ws, `A${noteRow}`, 'Alle Werte in Spalte B sind Formeln. Ändere Beträge in Einnahmen / Ausgaben / Versicherungen / Abos — alles rechnet sich neu.', XSTYLE.export);
   setCell(ws, `A${noteRow + 1}`, `Export erstellt: ${new Date().toLocaleString('de-DE')}`, XSTYLE.export);
 
   ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: noteRow, c: 1 } });
@@ -2786,7 +3057,7 @@ async function exportToExcel() {
   XLSX.utils.book_append_sheet(wb, ws, 'Übersicht');
 
   // Reorder sheets so Übersicht is first
-  wb.SheetNames = ['Übersicht', 'Einnahmen', 'Ausgaben', 'Versicherungen', 'Konten'];
+  wb.SheetNames = ['Übersicht', 'Einnahmen', 'Ausgaben', 'Versicherungen', 'Abos', 'Konten'];
 
   const filename = `cashflow-wanitschke-${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(wb, filename);
@@ -2830,7 +3101,7 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
     }
     if (!confirm('Aktuelle Daten überschreiben?')) return;
     pushHistory();
-    state = parsed;
+    state = migrateState(parsed);
     saveState();
     render();
     showToast('Importiert');
