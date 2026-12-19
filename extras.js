@@ -70,6 +70,10 @@
 .x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
 .x-inh.kind { color: var(--gold); border-color: var(--gold); }
 .x-del:disabled { opacity: 0.25; cursor: default; }
+.x-grip { cursor: grab; color: var(--ink-soft); padding: 0 0.35rem 0 0; user-select: none; }
+.x-table tr.x-rdrag td { opacity: 0.4; }
+.x-table tr.x-drop-t td { box-shadow: inset 0 3px 0 var(--gold); } .x-table tr.x-drop-b td { box-shadow: inset 0 -3px 0 var(--gold); }
+@media (hover: none) { .x-grip { display: none; } }
 .tab-btn.x-drag { opacity: 0.4; }
 .tab-btn.x-drop-l { box-shadow: inset 3px 0 0 var(--gold); } .tab-btn.x-drop-r { box-shadow: inset -3px 0 0 var(--gold); }
 #x-simbar { position: fixed; left: 50%; top: 0.6rem; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; max-width: calc(100vw - 1.2rem); background: var(--gold); color: #1a1a1a; border-radius: 14px; padding: 0.55rem 0.9rem; font-size: 0.82rem; box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
@@ -398,9 +402,9 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       (base ? '' : '<div class="x-grows"><label class="x-grow"><span>Depotkauf ' + esc(kn('tr')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufTr" value="' + inDe(kst && kst.kaufTr ? kst.kaufTr : null) + '" placeholder="0"><span class="p">nur für die Renditerechnung in der Kreditablösung</span></label>' +
         '<label class="x-grow"><span>Depotkauf ' + esc(kn('ing')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufIng" value="' + inDe(kst && kst.kaufIng ? kst.kaufIng : null) + '" placeholder="0"><span class="p">Sparraten zählen nicht dazu</span></label></div>') +
       '<button class="x-btn dark" type="submit">Stand ' + mmY(m) + ' speichern</button></form></div>' +
-      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Über den Stift änderst du Name und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
+      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge durch Ziehen der Zeile oder mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Über den Stift änderst du Name und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
       '<div class="x-scroll"><table class="x-table"><thead><tr><th></th><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
-      ks.map((k, i) => { const l = letzter(k); return '<tr><td style="white-space:nowrap"><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
+      ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
         (k.kr ? '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button><span class="x-muted">Kreditablösung</span>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Name, Zuordnung und Art ändern">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
       '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten. Graue Werte sind vom letzten Eintrag fortgeschrieben.</p>' +
@@ -562,6 +566,43 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (document.activeElement) document.activeElement.blur();
     saveState(); render();
   });
+
+  // ───────── Konten per Ziehen umsortieren ─────────
+  {
+    let rowKey = null;
+    const rowOf = e => e.target.closest ? e.target.closest('tr[data-x-krow]') : null;
+    const clearRows = () => document.querySelectorAll('tr[data-x-krow]').forEach(r => r.classList.remove('x-rdrag', 'x-drop-t', 'x-drop-b'));
+    document.body.addEventListener('dragstart', (e) => {
+      const r = rowOf(e); if (!r || document.body.classList.contains('x-readonly')) return;
+      rowKey = r.dataset.xKrow; r.classList.add('x-rdrag');
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', rowKey); } catch (err) {} }
+    });
+    document.body.addEventListener('dragover', (e) => {
+      if (!rowKey) return;
+      const r = rowOf(e); if (!r) return;
+      e.preventDefault();
+      document.querySelectorAll('tr[data-x-krow]').forEach(x => x.classList.remove('x-drop-t', 'x-drop-b'));
+      if (r.dataset.xKrow === rowKey) return;
+      const b = r.getBoundingClientRect();
+      r.classList.add(e.clientY < b.top + b.height / 2 ? 'x-drop-t' : 'x-drop-b');
+    });
+    document.body.addEventListener('drop', (e) => {
+      if (!rowKey) return;
+      const r = rowOf(e), key = rowKey; rowKey = null;
+      if (!r) { clearRows(); return; }
+      e.preventDefault();
+      if (r.dataset.xKrow !== key) {
+        const b = r.getBoundingClientRect(), after = e.clientY >= b.top + b.height / 2;
+        const ids = konten().map(k => k.id).filter(id => id !== key);
+        ids.splice(ids.indexOf(r.dataset.xKrow) + (after ? 1 : 0), 0, key);
+        pushHistory();
+        G().reihenfolge = ids;
+        if (document.activeElement) document.activeElement.blur();
+        saveState(); render();
+      } else clearRows();
+    });
+    document.body.addEventListener('dragend', () => { rowKey = null; clearRows(); });
+  }
 
   // ───────── Tab-Leiste am Laptop per Ziehen umsortieren (pro Gerät gespeichert) ─────────
   if (bar) {
