@@ -70,6 +70,8 @@
 .x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
 .x-inh.kind { color: var(--gold); border-color: var(--gold); }
 .x-del:disabled { opacity: 0.25; cursor: default; }
+.x-rate { width: 5.5rem; text-align: right; font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; padding: 0.2rem 0.4rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); }
+body.x-readonly .x-rate { pointer-events: none; border-color: transparent; }
 .x-grip { cursor: grab; color: var(--ink-soft); padding: 0 0.35rem 0 0; user-select: none; }
 .x-table tr.x-rdrag td { opacity: 0.4; }
 .x-table tr.x-drop-t td { box-shadow: inset 0 3px 0 var(--gold); } .x-table tr.x-drop-b td { box-shadow: inset 0 -3px 0 var(--gold); }
@@ -177,6 +179,13 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     }
     return g;
   }
+  // Monatliche Sparrate je Konto. Portfolio und Depot der Kreditablösung nutzen deren Einstellungen (trSparplan, ingSparplan).
+  const KRRATE = { kr_tr: 'trSparplan', kr_ing: 'ingSparplan' };
+  function rateOf(k) {
+    if (k.kr) { const p = state.kredit && state.kredit.params, f = KRRATE[k.id]; return p && f && Number(p[f]) > 0 ? Number(p[f]) : 0; }
+    return Number(k.sparrate) > 0 ? Number(k.sparrate) : 0;
+  }
+  function rateSumText() { const ks = konten(), sum = k => ks.filter(k).reduce((a, x) => a + rateOf(x), 0); return 'Sparpläne gesamt: ' + fmtEur(sum(() => true)) + ' pro Monat · Eltern ' + fmtEur(sum(x => !istKind(inh(x)))) + ' · Kinder ' + fmtEur(sum(x => istKind(inh(x)))); }
   function krStaende() { const k = state.kredit; return k && Array.isArray(k.staende) ? k.staende : []; }
   function krName(k) { const n = G().krNamen; return (n && typeof n[k[0]] === 'string' && n[k[0]].trim()) || k[1]; }
   window.kontoName = key => { const k = KR.find(x => x[3] === key); return k ? krName(k) : ''; };
@@ -402,11 +411,11 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       (base ? '' : '<div class="x-grows"><label class="x-grow"><span>Depotkauf ' + esc(kn('tr')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufTr" value="' + inDe(kst && kst.kaufTr ? kst.kaufTr : null) + '" placeholder="0"><span class="p">nur für die Renditerechnung in der Kreditablösung</span></label>' +
         '<label class="x-grow"><span>Depotkauf ' + esc(kn('ing')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufIng" value="' + inDe(kst && kst.kaufIng ? kst.kaufIng : null) + '" placeholder="0"><span class="p">Sparraten zählen nicht dazu</span></label></div>') +
       '<button class="x-btn dark" type="submit">Stand ' + mmY(m) + ' speichern</button></form></div>' +
-      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge durch Ziehen der Zeile oder mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Über den Stift änderst du Name und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
-      '<div class="x-scroll"><table class="x-table"><thead><tr><th></th><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
-      ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
+      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge durch Ziehen der Zeile oder mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Die Sparrate tippst du direkt in die Zeile; bei den Konten der Kreditablösung ist es derselbe Wert wie dort in den Einstellungen. Über den Stift änderst du Name und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
+      '<div class="x-scroll"><table class="x-table"><thead><tr><th></th><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Sparplan / Monat</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
+      ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (k.kr && !KRRATE[k.id] ? '<span class="x-muted" title="Die Einzahlung pro Quartal steht in den Einstellungen der Kreditablösung">–</span>' : '<input class="x-rate" type="text" inputmode="decimal" data-x-krate="' + esc(k.id) + '" value="' + (rateOf(k) ? inDe(rateOf(k)) : '') + '" placeholder="–" title="Monatliche Sparrate in €"' + (k.kr && !(state.kredit && state.kredit.params) ? ' disabled' : '') + '>') + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
         (k.kr ? '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button><span class="x-muted">Kreditablösung</span>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Name, Zuordnung und Art ändern">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
+      '<p class="x-sub" id="x-ratesum" style="margin:0.6rem 0 0">' + rateSumText() + '</p><form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
       '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten. Graue Werte sind vom letzten Eintrag fortgeschrieben.</p>' +
       (shown.length ? '<div class="x-scroll"><table class="x-table"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' +
         shown.map(mo => '<tr class="x-click' + (mo === m ? ' x-sel' : '') + '" data-x-gmon="' + mo + '"><td>' + mmY(mo) + '</td>' + ks.map(k => { const w = wertIn(k, mo), l = w == null ? letzter(k, mo) : null;
@@ -531,6 +540,17 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   });
   document.body.addEventListener('change', (e) => {
     const t = e.target;
+    if (t && t.dataset && t.dataset.xKrate) {
+      const id = t.dataset.xKrate, g = G(), v = numDe(t.value), n = v === null ? 0 : v;
+      if (!(n >= 0)) { showToast('Bitte einen Betrag ab 0 eintragen'); return; }
+      pushHistory();
+      if (KRRATE[id]) { if (state.kredit && state.kredit.params) state.kredit.params[KRRATE[id]] = n; }
+      else { const k = g.konten.find(x => x.id === id); if (k) { if (n > 0) k.sparrate = n; else delete k.sparrate; } }
+      saveState(); render();
+      if (typeof window.renderKredit === 'function') window.renderKredit();
+      const rs = $('x-ratesum'); if (rs) rs.textContent = rateSumText();
+      return;
+    }
     if (t && t.dataset && t.dataset.xKinh) {
       const id = t.dataset.xKinh, g = G();
       pushHistory();
