@@ -1044,6 +1044,80 @@ footer {
   .field-row { grid-template-columns: 1fr; }
 }
 
+/* Update-Hinweis */
+#update-bar {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60;
+  background: var(--ink); color: #fff; border: 0; border-radius: 999px;
+  padding: 0.7rem 1.2rem; font: inherit; font-size: 0.85rem; font-weight: 600;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.25); cursor: pointer; max-width: calc(100vw - 2rem);
+}
+#update-bar[hidden] { display: none; }
+
+/* Versicherungen: Kostenverlauf und offene Punkte */
+.vi-card { background: var(--bg-elevated); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1rem 1.15rem; margin-bottom: 1rem; }
+.vi-eyebrow { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.vi-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1.5rem; margin-top: 0.35rem; }
+.vi-big { font-family: 'JetBrains Mono', monospace; font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
+.vi-chip { font-size: 0.8rem; color: var(--ink-muted); }
+.vi-chip b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.vi-down { color: var(--accent); } .vi-up { color: var(--warning); }
+.vi-spark { margin-left: auto; }
+.vi-spark rect { fill: var(--line-strong); } .vi-spark rect.cur { fill: var(--accent); }
+.vi-hint { font-size: 0.75rem; color: var(--ink-soft); margin-top: 0.4rem; }
+.open-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--line); font-size: 0.85rem; }
+.open-item:first-of-type { border-top: 0; }
+.open-date { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--ink-muted); white-space: nowrap; }
+.open-date.overdue { color: var(--warning); font-weight: 700; }
+.open-text { flex: 1 1 14rem; color: var(--ink-muted); }
+.open-done { margin-left: auto; border: 1px solid var(--line-strong); background: transparent; border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.75rem; cursor: pointer; color: var(--ink); }
+.open-badge { display: inline-block; margin-top: 0.2rem; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--warning); border: 1px solid currentColor; border-radius: 999px; padding: 0.02rem 0.4rem; }
+
+/* Kartenansicht der Tabellen auf dem Handy (umschaltbar) */
+.view-toggle { display: none; }
+@media (max-width: 720px) {
+  .view-toggle { display: flex; justify-content: flex-end; margin: 0 0 0.6rem; }
+  .view-toggle button { border: 1px solid var(--line-strong); background: var(--bg-elevated); border-radius: 999px; padding: 0.3rem 0.8rem; font: inherit; font-size: 0.75rem; color: var(--ink-muted); cursor: pointer; }
+  body.view-cards .data-table-wrap { overflow-x: visible; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) { display: block; min-width: 0; width: 100%; font-size: 0.85rem; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) thead { display: none; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody { display: block; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody tr {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem;
+    position: relative; padding: 0.75rem 0.8rem 0.7rem 2.8rem; border-bottom: 1px solid var(--line);
+  }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody tr:last-child { border-bottom: 0; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody td {
+    display: block; order: 5; padding: 0; border: 0; position: static; background: none; box-shadow: none;
+    width: auto; min-width: 0; max-width: none; white-space: normal; text-align: left;
+    font-size: 0.76rem; color: var(--ink-muted);
+  }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody td:empty { display: none; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody td:nth-child(1) { position: absolute; left: 0.7rem; top: 0.75rem; }
+  /* Bezeichnung: erste Zeile, nimmt den Platz neben dem Monatsbetrag */
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-abos) tbody td:nth-child(2),
+  body.view-cards #table-versicherungen tbody td:nth-child(3) {
+    order: 1; flex: 1 1 calc(100% - 8rem); position: relative; padding-right: 1.7rem;
+    font-size: 0.92rem; color: var(--ink); overflow-wrap: anywhere;
+  }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-abos) tbody td:nth-child(2) > div,
+  body.view-cards #table-versicherungen tbody td:nth-child(3) > div { max-width: none; }
+  body.view-cards .data-table .note-i { top: 0; right: 0; }
+  /* Monatsbetrag: rechts oben */
+  body.view-cards #table-einnahmen tbody td:nth-child(5),
+  body.view-cards :is(#table-positionen, #table-abos) tbody td:nth-child(7),
+  body.view-cards #table-versicherungen tbody td:nth-child(8) {
+    order: 2; flex: 0 0 auto; margin-left: auto; text-align: right; font-size: 0.92rem; color: var(--ink); white-space: nowrap;
+  }
+  /* Versicherer als kleine Überzeile */
+  body.view-cards #table-versicherungen tbody td:nth-child(2) { order: 0; flex: 1 1 100%; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
+  body.view-cards #table-einnahmen tbody td:nth-child(6) { flex: 1 1 100%; }
+  /* Aktionen: letzte Zeile rechts */
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody td.col-actions { order: 9; margin-left: auto; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody tr.inactive-divider { display: block; padding: 0; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody tr.inactive-divider td { display: block; position: static; padding: 0.6rem 0.8rem; font-size: 0.7rem; }
+  body.view-cards :is(#table-einnahmen, #table-positionen, #table-versicherungen, #table-abos) tbody td.empty-state { position: static; flex: 1 1 100%; }
+}
+
 /* ═══════════════════════════════════════════
    MOBILE (iPhone/Handy) — bis ~500px
    ═══════════════════════════════════════════ */
@@ -1180,6 +1254,7 @@ footer {
   </div>
 </header>
 
+<button type="button" id="update-bar" hidden></button>
 <div id="file-banner" class="file-banner hidden">
   <h3 id="banner-title">📁 App ist noch nicht mit deiner Datei verbunden</h3>
   <p id="banner-text">Verbinde die App einmalig mit einer JSON-Datei in deinem Drive-Ordner. Ab dann läuft Auto-Save direkt dorthin und Drive Desktop synct den Rest.</p>
@@ -1189,6 +1264,8 @@ footer {
     <button id="banner-new-btn" class="btn-banner-secondary" style="display:none">Neue Datei anlegen…</button>
     <button id="banner-grant-btn" style="display:none">Zulassen</button>
     <button id="banner-oauth-btn" style="display:none">Mit Google verbinden</button>
+    <button id="banner-conflict-load-btn" style="display:none">Neuen Stand laden</button>
+    <button id="banner-conflict-keep-btn" class="btn-banner-secondary" style="display:none">Meinen Stand behalten</button>
     <button id="banner-cancel-btn" class="btn-banner-secondary" style="display:none">Abbrechen</button>
   </div>
 </div>
@@ -1234,6 +1311,8 @@ footer {
     <button class="tab-btn" data-tab="freistellungen">Freistellungsaufträge <span class="count" id="cnt-freistellungen">0</span></button>
     <button class="tab-btn" data-tab="kredit">Kreditablösung</button>
   </div>
+
+  <div class="view-toggle"><button type="button" id="view-toggle-btn"></button></div>
 
   <!-- Einnahmen -->
   <div class="tab-content active" data-content="einnahmen">
@@ -1351,6 +1430,7 @@ footer {
       </div>
       <button class="btn" data-add="versicherung">+ Neue Versicherung</button>
     </div>
+    <div id="vers-insights"></div>
     <div class="data-table-wrap">
       <table class="data-table" id="table-versicherungen">
         <thead>
@@ -1704,10 +1784,25 @@ function migrateState(s) {
   if (!s.konten) s.konten = KONTEN_DEFAULT.slice();
   if (!Array.isArray(s.freistellungen)) s.freistellungen = [];
   if (!Array.isArray(s.abos)) s.abos = [];
+  if (!Array.isArray(s.versHistory)) s.versHistory = [];
   return s;
 }
 
+// Monatliche Versicherungskosten je Kalendermonat festhalten (letzter Stand des Monats zählt)
+function versKosten() {
+  const aktive = (state.versicherungen || []).filter(v => v.aktiv);
+  return { summe: Math.round(aktive.reduce((s, v) => s + monatlich(v), 0) * 100) / 100, anzahl: aktive.length };
+}
+function trackVersHistory() {
+  if (!Array.isArray(state.versHistory)) state.versHistory = [];
+  const d = new Date(), monat = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const k = versKosten(), e = state.versHistory.find(x => x.monat === monat);
+  if (e) { e.summe = k.summe; e.anzahl = k.anzahl; }
+  else { state.versHistory.push({ monat, summe: k.summe, anzahl: k.anzahl }); state.versHistory.sort((a, b) => a.monat < b.monat ? -1 : 1); }
+}
+
 function saveState() {
+  try { trackVersHistory(); } catch (err) { console.warn('Kostenverlauf:', err); }
   state.lastModified = new Date().toISOString();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (typeof scheduleAutoSync === 'function') scheduleAutoSync();
@@ -2231,7 +2326,39 @@ function renderPositionen() {
   `).join('');
 }
 
+function renderVersInsights() {
+  const el = document.getElementById('vers-insights');
+  if (!el) return;
+  const k = versKosten();
+  const now = new Date(), cur = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const hist = (state.versHistory || []).filter(h => h.monat < cur).slice(-11).concat([{ monat: cur, summe: k.summe, anzahl: k.anzahl }]);
+  const mm = m => m.slice(5) + '/' + m.slice(0, 4);
+  const delta = (a, b) => { const d = a - b; return '<b class="' + (d < -0.005 ? 'vi-down' : d > 0.005 ? 'vi-up' : '') + '">' + (d > 0.005 ? '+' : d < -0.005 ? '−' : '±') + fmtEur(Math.abs(d)) + '</b>'; };
+  let chips = '', spark = '';
+  if (hist.length > 1) {
+    const prev = hist[hist.length - 2], first = hist[0];
+    chips += '<span class="vi-chip">' + mm(prev.monat) + ': <b>' + fmtEur(prev.summe) + '</b> · ' + delta(k.summe, prev.summe) + '</span>';
+    if (first !== prev) chips += '<span class="vi-chip">seit ' + mm(first.monat) + ': ' + delta(k.summe, first.summe) + ' (damals ' + fmtEur(first.summe) + ')</span>';
+    const max = Math.max.apply(null, hist.map(h => h.summe)) || 1, w = 9, g = 3, H = 34;
+    spark = '<svg class="vi-spark" width="' + (hist.length * (w + g)) + '" height="' + H + '" role="img" aria-label="Verlauf der Versicherungskosten">' +
+      hist.map((h, i) => { const bh = Math.max(2, Math.round(h.summe / max * H)); return '<rect' + (i === hist.length - 1 ? ' class="cur"' : '') + ' x="' + (i * (w + g)) + '" y="' + (H - bh) + '" width="' + w + '" height="' + bh + '" rx="1.5"><title>' + mm(h.monat) + ': ' + fmtEur(h.summe) + '</title></rect>'; }).join('') + '</svg>';
+  }
+  let html = '<div class="vi-card"><div class="vi-eyebrow">Versicherungen pro Monat</div><div class="vi-row"><span class="vi-big">' + fmtEur(k.summe) + '</span><span class="vi-chip">' + k.anzahl + ' aktive Verträge</span>' + chips + spark + '</div>' +
+    (hist.length > 1 ? '' : '<div class="vi-hint">Der Verlauf wird ab jetzt monatlich festgehalten.</div>') + '</div>';
+  const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const offen = state.versicherungen.filter(v => (v.offen || '').trim()).sort((a, b) => (a.offenBis || '9999') < (b.offenBis || '9999') ? -1 : 1);
+  if (offen.length) {
+    html += '<div class="vi-card"><div class="vi-eyebrow">Offene Punkte · ' + offen.length + '</div>' + offen.map(v =>
+      '<div class="open-item"><span class="open-date' + (v.offenBis && v.offenBis < today ? ' overdue' : '') + '">' + (v.offenBis ? 'bis ' + fmtDateDe(v.offenBis) : 'ohne Termin') + '</span>' +
+      '<strong>' + escapeHtml(v.versicherer) + ' · ' + escapeHtml(v.bezeichnung) + '</strong>' +
+      '<span class="open-text">' + escapeHtml(v.offen) + '</span>' +
+      '<button type="button" class="open-done" data-open-done="' + escapeHtml(v.id) + '">✓ erledigt</button></div>').join('') + '</div>';
+  }
+  el.innerHTML = html;
+}
+
 function renderVersicherungen() {
+  renderVersInsights();
   const tbody = document.querySelector('#table-versicherungen tbody');
   const q = searchQueries.versicherungen.toLowerCase();
   let items = state.versicherungen.filter(v => {
@@ -2254,6 +2381,7 @@ function renderVersicherungen() {
         <div>${/^https:\/\//.test(v.unterlagen || '') ? `<a href="${escapeHtml(v.unterlagen)}" target="_blank" rel="noopener" title="Unterlagen im Drive öffnen" style="color: var(--accent); text-decoration: underline; text-underline-offset: 2px;">${escapeHtml(v.bezeichnung)}</a>` : escapeHtml(v.bezeichnung)}</div>
         ${v.vertragsnummer ? `<div class="mono" style="font-size: 0.7rem; color: var(--ink-soft); margin-top: 0.15rem;">${escapeHtml(v.vertragsnummer)}</div>` : ''}
         ${v.kommentar ? `<span class="note-i" data-note="${escapeHtml(v.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
+        ${(v.offen || '').trim() ? `<div><span class="open-badge" title="${escapeHtml(v.offen)}">offen</span></div>` : ''}
       </td>
       <td style="font-size: 0.8rem; color: var(--ink-muted);">${escapeHtml(v.vn)} → ${escapeHtml(v.vp || '—')}</td>
       <td>${v.kapitalbildend ? '<span class="kapb-badge">kapitalbildend</span>' : '<span style="color: var(--ink-muted); font-size: 0.8rem;">Schutz</span>'}</td>
@@ -2483,6 +2611,8 @@ function getFieldConfigs() {
         { name: 'betrag', label: 'Beitrag (€)', type: 'number', step: '0.01', required: true, paired: true },
         { name: 'proJahr', label: 'Frequenz', type: 'select', options: FREQUENZEN, default: 12, paired: true },
         { name: 'unterlagen', label: 'Unterlagen (Link zum Drive-Ordner)', type: 'text', placeholder: 'https://drive.google.com/…' },
+        { name: 'offen', label: 'Offener Punkt', type: 'text', paired: true, placeholder: 'z.B. Bestätigung fehlt' },
+        { name: 'offenBis', label: 'Fällig bis', type: 'date', paired: true },
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
     },
@@ -2727,6 +2857,27 @@ document.body.addEventListener('click', (e) => {
     return;
   }
   if (!(t.closest && t.closest('#note-pop'))) hideNotePop();
+
+  // Kartenansicht / Tabelle umschalten (nur auf schmalen Bildschirmen sichtbar)
+  if (t.id === 'view-toggle-btn') {
+    const cards = document.body.classList.contains('view-cards');
+    try { localStorage.setItem('cf-view', cards ? 'table' : 'cards'); } catch (err) {}
+    applyViewMode();
+    return;
+  }
+
+  // Offenen Punkt eines Vertrags abhaken: wandert mit Datum in den Kommentar
+  if (t.dataset && t.dataset.openDone) {
+    const v = state.versicherungen.find(x => x.id === t.dataset.openDone);
+    if (v) {
+      pushHistory();
+      const d = new Date(), dd = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+      v.kommentar = (v.kommentar ? v.kommentar + ' ' : '') + 'Erledigt ' + dd + ': ' + v.offen;
+      delete v.offen; delete v.offenBis;
+      saveState(); render();
+    }
+    return;
+  }
 
   // Tab switching
   if (t.classList.contains('tab-btn')) {
@@ -3445,6 +3596,7 @@ async function oauthConnect() {
 
   // Load current cloud state
   const cloudData = await driveReadFile(oauthFileId);
+  remoteStamp = (cloudData && cloudData.lastModified) || null; remoteStampKnown = true;
   const migrated = migrateState(cloudData);
   state = migrated;
   state.lastModified = new Date().toISOString();
@@ -3463,11 +3615,13 @@ async function oauthUploadState() {
     saveOAuthState();
   }
   fileLastSyncAt = Date.now();
+  remoteStamp = state.lastModified || null; remoteStampKnown = true;
 }
 
 async function oauthReloadFromDrive() {
   if (!isOAuthConnected()) throw new Error('OAuth nicht verbunden');
   const cloudData = await driveReadFile(oauthFileId);
+  remoteStamp = (cloudData && cloudData.lastModified) || null; remoteStampKnown = true;
   const migrated = migrateState(cloudData);
   state = migrated;
   state.lastModified = new Date().toISOString();
@@ -3567,6 +3721,7 @@ function updateDriveStatusPill() {
   if (syncStatus === 'pending')      label = 'gleich…';
   else if (syncStatus === 'saving')  label = 'speichert…';
   else if (syncStatus === 'error')   label = 'fehler';
+  else if (syncStatus === 'conflict') label = 'Konflikt';
   else {
     const d = fileLastSyncAt;
     if (!d) label = 'verbunden';
@@ -3593,7 +3748,7 @@ function showBanner(mode, opts = {}) {
   if (mode === 'hidden') { banner.classList.add('hidden'); return; }
   banner.classList.remove('hidden');
   // Hide all action buttons via inline style (bulletproof, no CSS class needed)
-  const btnIds = ['banner-setup-btn','banner-open-btn','banner-new-btn','banner-grant-btn','banner-oauth-btn','banner-cancel-btn'];
+  const btnIds = ['banner-conflict-load-btn','banner-conflict-keep-btn','banner-setup-btn','banner-open-btn','banner-new-btn','banner-grant-btn','banner-oauth-btn','banner-cancel-btn'];
   btnIds.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
@@ -3602,6 +3757,15 @@ function showBanner(mode, opts = {}) {
     const el = document.getElementById(id);
     if (el) el.style.display = '';
   };
+  if (mode === 'conflict') {
+    banner.classList.add('warn');
+    title.textContent = '⚠️ Die Datei wurde woanders geändert';
+    const when = opts.stamp ? new Date(opts.stamp).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'unbekannt';
+    text.innerHTML = `Ein anderes Gerät oder ein anderer Tab hat seit dem Laden gespeichert (Stand dort: ${escapeHtml(when)}). Deine letzte Änderung hier wurde deshalb <strong>nicht</strong> in die Datei geschrieben. „Neuen Stand laden“ verwirft sie, „Meinen Stand behalten“ überschreibt den anderen Stand.`;
+    showBtn('banner-conflict-load-btn');
+    showBtn('banner-conflict-keep-btn');
+    return;
+  }
   if (mode === 'initial') {
     title.textContent = '📁 App ist noch nicht mit deiner Datei verbunden';
     text.innerHTML = 'Verbinde die App einmalig mit einer JSON-Datei in deinem Drive-Ordner. Ab dann läuft Auto-Save direkt dorthin und Drive Desktop synct den Rest.';
@@ -3698,6 +3862,7 @@ async function loadFromFile() {
       throw new Error('Ungültiges Format — erwartet: einnahmen / positionen / versicherungen');
     }
     const wasV1 = (data.version || 1) < 2;
+    remoteStamp = data.lastModified || null; remoteStampKnown = true;
     state = migrateState(data);
     state.lastModified = new Date().toISOString();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -3728,12 +3893,62 @@ async function writeToFile() {
     await writable.write(JSON.stringify(state, null, 2));
     await writable.close();
     fileLastSyncAt = Date.now();
+    remoteStamp = state.lastModified || null; remoteStampKnown = true;
   } catch (err) {
     console.error('Write failed:', err);
     setSyncStatus('error');
     throw err;
   }
 }
+
+// ── Schutz vor Überschreiben: vor jedem Schreiben prüfen, ob die Datei seit dem Laden woanders geändert wurde ──
+// remoteStamp = lastModified des Dateiinhalts, wie dieser Tab ihn zuletzt gelesen oder geschrieben hat.
+let remoteStamp = null, remoteStampKnown = false;
+async function readRemoteStamp() {
+  if (currentStorageMode() === 'file') {
+    if (!fileHandle) return null;
+    const text = await (await fileHandle.getFile()).text();
+    if (!text.trim()) return null;
+    return { stamp: JSON.parse(text).lastModified || null };
+  }
+  if (currentStorageMode() === 'oauth') {
+    const d = await driveReadFile(oauthFileId);
+    return d ? { stamp: d.lastModified || null } : null;
+  }
+  return null;
+}
+async function checkedUpload(force) {
+  if (!force && remoteStampKnown) {
+    let r = null;
+    try { r = await readRemoteStamp(); } catch (err) { console.warn('Stand der Datei nicht lesbar, schreibe wie bisher:', err); }
+    if (r && r.stamp !== remoteStamp) {
+      showBanner('conflict', { stamp: r.stamp });
+      return false;
+    }
+  }
+  if (currentStorageMode() === 'file') await writeToFile();
+  else if (currentStorageMode() === 'oauth') await oauthUploadState();
+  return true;
+}
+async function reloadRemoteState() {
+  if (currentStorageMode() === 'file') await loadFromFile();
+  else if (currentStorageMode() === 'oauth') await oauthReloadFromDrive();
+}
+// Beim Zurückkehren in den Tab: liegt ein neuerer Stand in der Datei und hier ist nichts ungespeichert, dann still nachladen
+let lastRemoteCheck = 0;
+async function refreshIfRemoteChanged() {
+  if (!isFileConnected() || !remoteStampKnown || syncStatus !== 'saved' || Date.now() - lastRemoteCheck < 20000) return;
+  lastRemoteCheck = Date.now();
+  try {
+    const r = await readRemoteStamp();
+    if (r && r.stamp !== remoteStamp && syncStatus === 'saved') {
+      await reloadRemoteState();
+      setSyncStatus('saved');
+      showToast('Neuerer Stand von einem anderen Gerät geladen');
+    }
+  } catch (err) { console.warn('Abgleich mit der Datei fehlgeschlagen:', err); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refreshIfRemoteChanged(); checkForUpdate(); } });
 
 // ── Auto-sync (debounced) — routes to FS Access or OAuth Drive ──
 let autoSyncTimer = null;
@@ -3745,9 +3960,8 @@ function scheduleAutoSync() {
   autoSyncTimer = setTimeout(async () => {
     try {
       setSyncStatus('saving');
-      if (currentStorageMode() === 'file') await writeToFile();
-      else if (currentStorageMode() === 'oauth') await oauthUploadState();
-      setSyncStatus('saved');
+      const written = await checkedUpload(false);
+      setSyncStatus(written ? 'saved' : 'conflict');
     } catch (err) {
       console.error('Auto-sync failed:', err);
       setSyncStatus('error');
@@ -3759,8 +3973,7 @@ function scheduleAutoSync() {
 window.addEventListener('beforeunload', () => {
   if (autoSyncTimer && isFileConnected()) {
     clearTimeout(autoSyncTimer);
-    if (currentStorageMode() === 'file') writeToFile().catch(() => {});
-    else if (currentStorageMode() === 'oauth') oauthUploadState().catch(() => {});
+    if (syncStatus === 'pending') checkedUpload(false).catch(() => {});
   }
 });
 
@@ -3993,9 +4206,52 @@ document.getElementById('auth-signin-btn').addEventListener('click', async () =>
 // Kick off: gate first, then app
 tryPassAuthGate();
 
+// ─────────────  VERSION / UPDATE-HINWEIS  ─────────────
+// Bei jedem Deploy erhöhen, und dieselbe Nummer unten bei kredit.js?v=… eintragen.
+const APP_VERSION = '2026-12-19.1';
+let lastUpdateCheck = 0;
+async function checkForUpdate() {
+  if (!/^https?:$/.test(location.protocol) || Date.now() - lastUpdateCheck < 60000) return;
+  lastUpdateCheck = Date.now();
+  try {
+    const html = await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
+    const m = /const APP_VERSION = '([^']+)'/.exec(html);
+    if (!m || m[1] === APP_VERSION) return;
+    const bar = document.getElementById('update-bar');
+    bar.textContent = 'Neue Version verfügbar – tippen zum Laden';
+    bar.dataset.v = m[1];
+    bar.hidden = false;
+  } catch (err) { /* offline: später erneut */ }
+}
+document.getElementById('update-bar').addEventListener('click', (e) => {
+  location.replace(location.pathname + '?v=' + encodeURIComponent(e.currentTarget.dataset.v || Date.now()));
+});
+setTimeout(checkForUpdate, 3000);
+
+// ─────────────  KARTEN- ODER TABELLENANSICHT (Handy)  ─────────────
+function applyViewMode() {
+  let mode = 'cards';
+  try { mode = localStorage.getItem('cf-view') || 'cards'; } catch (err) {}
+  const cards = mode !== 'table';
+  document.body.classList.toggle('view-cards', cards);
+  const b = document.getElementById('view-toggle-btn');
+  if (b) b.textContent = cards ? '▤ Als Tabelle anzeigen' : '▦ Als Karten anzeigen';
+}
+applyViewMode();
+
+// ─────────────  KONFLIKT-BANNER  ─────────────
+document.getElementById('banner-conflict-load-btn').addEventListener('click', async () => {
+  try { await reloadRemoteState(); showBanner('hidden'); setSyncStatus('saved'); showToast('Neuer Stand geladen'); }
+  catch (err) { showToast('Laden fehlgeschlagen: ' + err.message); }
+});
+document.getElementById('banner-conflict-keep-btn').addEventListener('click', async () => {
+  try { await checkedUpload(true); showBanner('hidden'); setSyncStatus('saved'); showToast('Dein Stand wurde gespeichert'); }
+  catch (err) { setSyncStatus('error'); showToast('Speichern fehlgeschlagen: ' + err.message); }
+});
+
 // ─────────────  INIT  ─────────────
 render();
 </script>
-<script src="kredit.js"></script>
+<script src="kredit.js?v=2026-12-19.1"></script>
 </body>
 </html>
