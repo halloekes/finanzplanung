@@ -86,6 +86,22 @@ function glide(P, R0, on) {
   return { gK: gK, gG: gG, mK: nK / v, mG: nG / v };
 }
 
+// Dieselbe Rechnung wie ingPerf, für das TR-Portfolio
+function trPerf(P, S) {
+  if (!isYm(P.trStart) || !(P.trEingezahlt > 0)) return null;
+  const b0 = ymi(S[0].monat), s0 = ymi(P.trStart), n0 = b0 - s0;
+  if (n0 <= 0) return null;
+  const a0 = P.trEingezahlt / n0, a1 = P.trSparplan || 0;
+  return S.map(s => {
+    const m = ymi(s.monat), ks = S.filter(k => k.kaufTr > 0 && ymi(k.monat) > b0 && ymi(k.monat) <= m);
+    const paid = P.trEingezahlt + (m - b0) * a1 + ks.reduce((a, k) => a + k.kaufTr, 0);
+    const f = r => { let v = 0; for (let i = s0; i < m; i++) v += (i < b0 ? a0 : a1) * Math.pow(1 + r, (m - i) / 12); ks.forEach(k => { v += k.kaufTr * Math.pow(1 + r, (m - ymi(k.monat) + 1) / 12); }); return v; };
+    let lo = -0.95, hi = 5;
+    for (let n = 0; n < 60; n++) { const mid = (lo + hi) / 2; if (f(mid) < s.tr) lo = mid; else hi = mid; }
+    return { m: m, paid: paid, wert: s.tr, gesamt: s.tr / paid - 1, pa: (lo + hi) / 2 };
+  });
+}
+
 function ingPerf(P, S) {
   if (!isYm(P.ingStart) || !(P.ingEingezahlt > 0)) return null;
   const b0 = ymi(S[0].monat), s0 = ymi(P.ingStart), n0 = b0 - s0;
@@ -309,6 +325,13 @@ function update() {
     '<div class="kr-card" style="flex:1 1 260px"><h3 class="kr-h">Kredit groß</h3>' + kv('Restschuld heute', eur(cur.gNow)) + kv('Restschuld am Stichtag', eur(cur.endG)) + kv('Zinsbindungsende', mmY(cur.eG)) + kv('Beide ablösbar ab', mOr(cur.firstB)) + kv('Spätestens sichern ab', mmY(gl.gG)) + korBox('gross', nowM) + '</div>' +
     '<div class="kr-card kr-todo" style="flex:2 1 400px;background:var(--bg-subtle)"><h3 class="kr-h">Was jetzt zu tun ist</h3>' + todo.map(t => '<div>' + t + '</div>').join('') + '</div>';
 
+  const tp = trPerf(P, S), te = $('kr-tr'), tpc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
+  if (te && !tp) te.innerHTML = '<div class="kr-sub">Für die Rendite unten in den Einstellungen den TR-Sparplanstart und den bis zum ersten Stand in Wertpapiere eingezahlten Betrag eintragen.</div>';
+  if (te && tp) { const l = tp[tp.length - 1];
+    te.innerHTML = '<div style="font-weight:700;margin-bottom:.6rem">Gesamtrendite ' + tpc(l.gesamt) + ' · Rendite p.a. ' + tpc(l.pa) + ' · eingezahlt ' + eur(l.paid) + ', Depotwert ' + eur(l.wert) + ' (Stand ' + mmY(l.m) + ')</div>' +
+      '<div class="kr-scroll"><table class="kr-table"><thead><tr><th>Monat</th><th>Eingezahlt</th><th>Depotwert</th><th>Gewinn</th><th>Gesamtrendite</th><th>Rendite p.a.</th></tr></thead><tbody>' +
+      tp.slice(-12).reverse().map(x => '<tr><td>' + mmY(x.m) + '</td><td class="kr-num">' + eur(x.paid) + '</td><td class="kr-num">' + eur(x.wert) + '</td><td class="kr-num">' + (x.wert >= x.paid ? '+' : '−') + eur(Math.abs(x.wert - x.paid)) + '</td><td class="kr-num">' + tpc(x.gesamt) + '</td><td class="kr-num">' + tpc(x.pa) + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<div class="kr-sub" style="margin-top:.6rem">Gleiche Rechnung wie beim ING-Depot, nur für das TR-Portfolio ohne Geldmarkt.</div>'; }
   const ip = ingPerf(P, S), ie = $('kr-ing'), pc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
   if (ie && !ip) ie.innerHTML = '<div class="kr-sub">Für die Rendite in den Einstellungen den ING-Sparplanstart und den bis zum ersten Stand eingezahlten Betrag eintragen.</div>';
   if (ie && ip) { const l = ip[ip.length - 1];
@@ -429,6 +452,7 @@ function renderKredit() {
     '<button class="btn" type="button" data-kr="bw">Vormerken</button></div>' + bwTable(last) +
     '<div class="kr-sub" style="margin-top:.6rem">Einmalige Bewegungen neben den regelmäßigen Sparraten, zum Beispiel Bonus, Steuererstattung oder eine größere Ausgabe. Sie zählen in der Hochrechnung, bis für den Monat ein Stand eingetragen ist; danach steckt der Betrag im echten Cash-Wert. Passiert die Bewegung erst nach dem Eintragen des Monats, den Folgemonat wählen.</div></div>' +
     '<div class="kr-card"><h3 class="kr-h">ING-Depot – Rendite seit Start</h3><div id="kr-ing"></div></div>' +
+    '<div class="kr-card"><h3 class="kr-h">TR-Portfolio – Rendite seit Start</h3><div id="kr-tr"></div></div>' +
     '<details class="kr-card"><summary>Tilgungsplan</summary>' + planTable(P, S) + '</details>' +
     '<details class="kr-card"><summary>Regel fürs Sichern</summary><div id="kr-rules"></div></details>' +
     '<details class="kr-card"><summary>Einstellungen</summary>' + paramsForm(P) + '</details></div>';
