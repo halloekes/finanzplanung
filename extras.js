@@ -67,6 +67,9 @@
 .x-table td.x-carry { color: var(--ink-soft); }
 .x-table tr.x-grp td { font-weight: 700; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); }
 .x-chip.kind { color: var(--gold); border-color: var(--gold); }
+.x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
+.x-inh.kind { color: var(--gold); border-color: var(--gold); }
+.x-del:disabled { opacity: 0.25; cursor: default; }
 .tab-btn.x-drag { opacity: 0.4; }
 .tab-btn.x-drop-l { box-shadow: inset 3px 0 0 var(--gold); } .tab-btn.x-drop-r { box-shadow: inset -3px 0 0 var(--gold); }
 #x-simbar { position: fixed; left: 50%; top: 0.6rem; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; max-width: calc(100vw - 1.2rem); background: var(--gold); color: #1a1a1a; border-radius: 14px; padding: 0.55rem 0.9rem; font-size: 0.82rem; box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
@@ -152,7 +155,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   const TYPEN = ['Depot', 'Cash', 'Police', 'Immobilie', 'Sonstiges', 'Schuld'];
   // Zuordnung je Konto. Ohne eigene Angabe wird sie aus dem Namen abgeleitet (Pippa, Lina, Maria, Martin), sonst „Eltern“.
   const INHABER = ['Eltern', 'Martin', 'Maria', 'Pippa', 'Lina'];
-  const inh = k => k.kr ? 'Eltern' : INHABER.indexOf(k.inhaber) >= 0 ? k.inhaber : /pippa/i.test(k.name) ? 'Pippa' : /\blina\b|selina/i.test(k.name) ? 'Lina' : /\bmaria\b/i.test(k.name) ? 'Maria' : /\bmartin\b/i.test(k.name) ? 'Martin' : 'Eltern';
+  const inh = k => INHABER.indexOf(k.inhaber) >= 0 ? k.inhaber : k.kr ? 'Eltern' : /pippa/i.test(k.name) ? 'Pippa' : /\blina\b|selina/i.test(k.name) ? 'Lina' : /\bmaria\b/i.test(k.name) ? 'Maria' : /\bmartin\b/i.test(k.name) ? 'Martin' : 'Eltern';
   const istKind = i => i === 'Pippa' || i === 'Lina';
   function G() {
     if (!state.guthaben || typeof state.guthaben !== 'object') state.guthaben = { konten: [], staende: {} };
@@ -173,7 +176,12 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   function krStaende() { const k = state.kredit; return k && Array.isArray(k.staende) ? k.staende : []; }
   function krName(k) { const n = G().krNamen; return (n && typeof n[k[0]] === 'string' && n[k[0]].trim()) || k[1]; }
   window.kontoName = key => { const k = KR.find(x => x[3] === key); return k ? krName(k) : ''; };
-  function konten() { return KR.map(k => ({ id: k[0], name: krName(k), typ: k[2], kr: k[3] })).concat(G().konten); }
+  function konten() {
+    const g = G(), ki = g.krInhaber || {}, ord = Array.isArray(g.reihenfolge) ? g.reihenfolge : [];
+    const all = KR.map(k => ({ id: k[0], name: krName(k), typ: k[2], kr: k[3], inhaber: ki[k[0]] })).concat(g.konten);
+    const pos = k => { const i = ord.indexOf(k.id); return i < 0 ? 1e6 + all.indexOf(k) : i; };
+    return all.slice().sort((x, y) => pos(x) - pos(y));
+  }
   function wertIn(k, m) {
     if (k.kr) { const s = krStaende().find(x => x.monat === m); return s && s[k.kr] != null ? Number(s[k.kr]) : null; }
     const r = G().staende[m]; return r && r[k.id] != null ? Number(r[k.id]) : null;
@@ -371,7 +379,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const el = $('x-guthaben'); if (!el) return;
     const ae = document.activeElement;
     if (ae && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;
-    const ks = konten(), ms = monate(), m = gMonth || ym(new Date());
+    const ks = konten(), ms = monate(), m = gMonth || ym(new Date()), kn = key => ks.find(k => k.kr === key).name;
     const last = ms[ms.length - 1], prevM = ms.length > 1 ? ms[ms.length - 2] : null;
     const total = last ? summeGuthaben(last) : 0, before = prevM ? summeGuthaben(prevM) : null;
     const kst = krStaende().find(x => x.monat === m), base = !krStaende().length || m === krStaende()[0].monat;
@@ -387,14 +395,14 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       '<div class="x-card"><h3 class="x-h">Monatsstand eintragen</h3><p class="x-sub">Einmal im Monat die aktuellen Stände eintragen. Leere Felder bleiben beim letzten bekannten Wert. Die drei Konten mit dem Vermerk „Kreditablösung“ landen automatisch dort und müssen zusammen eingetragen werden. Für einen älteren Monat den Monat umstellen oder unten im Verlauf anklicken.</p>' +
       '<form id="x-gform" class="x-edit"><label class="x-gmon">Monat <input type="month" name="monat" value="' + esc(m) + '"></label>' +
       '<div class="x-grows">' + ks.map(row).join('') + '</div>' +
-      (base ? '' : '<div class="x-grows"><label class="x-grow"><span>Depotkauf ' + esc(ks[1].name) + ' aus ' + esc(ks[0].name) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufTr" value="' + inDe(kst && kst.kaufTr ? kst.kaufTr : null) + '" placeholder="0"><span class="p">nur für die Renditerechnung in der Kreditablösung</span></label>' +
-        '<label class="x-grow"><span>Depotkauf ' + esc(ks[2].name) + ' aus ' + esc(ks[0].name) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufIng" value="' + inDe(kst && kst.kaufIng ? kst.kaufIng : null) + '" placeholder="0"><span class="p">Sparraten zählen nicht dazu</span></label></div>') +
+      (base ? '' : '<div class="x-grows"><label class="x-grow"><span>Depotkauf ' + esc(kn('tr')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufTr" value="' + inDe(kst && kst.kaufTr ? kst.kaufTr : null) + '" placeholder="0"><span class="p">nur für die Renditerechnung in der Kreditablösung</span></label>' +
+        '<label class="x-grow"><span>Depotkauf ' + esc(kn('ing')) + ' aus ' + esc(kn('cash')) + ', einmalig</span><input type="text" inputmode="decimal" name="kaufIng" value="' + inDe(kst && kst.kaufIng ? kst.kaufIng : null) + '" placeholder="0"><span class="p">Sparraten zählen nicht dazu</span></label></div>') +
       '<button class="x-btn dark" type="submit">Stand ' + mmY(m) + ' speichern</button></form></div>' +
-      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Über den Stift änderst du Name, Zuordnung und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
-      '<div class="x-scroll"><table class="x-table"><thead><tr><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
-      ks.map(k => { const l = letzter(k); return '<tr><td>' + esc(k.name) + '</td><td><span class="x-chip' + (istKind(inh(k)) ? ' kind' : '') + '">' + esc(inh(k)) + '</span></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
+      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Über den Stift änderst du Name und Art. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
+      '<div class="x-scroll"><table class="x-table"><thead><tr><th></th><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
+      ks.map((k, i) => { const l = letzter(k); return '<tr><td style="white-space:nowrap"><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
         (k.kr ? '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button><span class="x-muted">Kreditablösung</span>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Name, Zuordnung und Art ändern">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung"' + (ked && ked.kr ? ' disabled' : '') + '>' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
+      '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
       '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten. Graue Werte sind vom letzten Eintrag fortgeschrieben.</p>' +
       (shown.length ? '<div class="x-scroll"><table class="x-table"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' +
         shown.map(mo => '<tr class="x-click' + (mo === m ? ' x-sel' : '') + '" data-x-gmon="' + mo + '"><td>' + mmY(mo) + '</td>' + ks.map(k => { const w = wertIn(k, mo), l = w == null ? letzter(k, mo) : null;
@@ -405,7 +413,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (!/^\d{4}-\d{2}$/.test(m)) { showToast('Bitte einen Monat wählen'); return; }
     for (const k of ks) { const v = numDe(el.namedItem('w_' + k.id).value); if (v !== null && !(v >= 0)) { showToast('„' + k.name + '“: bitte einen Betrag ab 0 eintragen'); return; } vals[k.id] = v; }
     const kr = KR.map(k => vals[k[0]]), filled = kr.filter(v => v !== null).length, S0 = krStaende();
-    if (filled > 0 && filled < 3) { showToast(ks[0].name + ', ' + ks[1].name + ' und ' + ks[2].name + ' bitte zusammen eintragen'); return; }
+    if (filled > 0 && filled < 3) { showToast(KR.map(k => krName(k)).join(', ') + ' bitte zusammen eintragen'); return; }
     if (filled === 3 && S0.length && m < S0[0].monat) { showToast('Der Monat liegt vor dem ersten Stand der Kreditablösung'); return; }
     const kT = el.namedItem('kaufTr') ? numDe(el.namedItem('kaufTr').value) : null, kI = el.namedItem('kaufIng') ? numDe(el.namedItem('kaufIng').value) : null;
     if ((kT !== null && !(kT >= 0)) || (kI !== null && !(kI >= 0))) { showToast('Depotkäufe bitte als positive Beträge eintragen'); return; }
@@ -494,6 +502,16 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (t === ropill) { readOnly = false; ls.set('cf-readonly', '0'); render(); return; }
     const gm = t.closest && t.closest('[data-x-gmon]');
     if (gm) { gMonth = gm.dataset.xGmon; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const f = $('x-gform'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (t.dataset && t.dataset.xKmove) {
+      const ids = konten().map(k => k.id), i = ids.indexOf(t.dataset.xKmove), j = i + Number(t.dataset.dir);
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      pushHistory();
+      const tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+      G().reihenfolge = ids;
+      if (document.activeElement) document.activeElement.blur();
+      saveState(); render();
+      return;
+    }
     if (t.dataset && t.dataset.xKedit) { gKEdit = t.dataset.xKedit; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const n = document.querySelector('#x-kform [name="name"]'); if (n) { n.focus(); n.select(); } return; }
     if (t.dataset && t.dataset.xKcancel) { gKEdit = null; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); return; }
     if (t.dataset && t.dataset.xKdel) {
@@ -509,6 +527,15 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   });
   document.body.addEventListener('change', (e) => {
     const t = e.target;
+    if (t && t.dataset && t.dataset.xKinh) {
+      const id = t.dataset.xKinh, g = G();
+      pushHistory();
+      if (KR.some(k => k[0] === id)) { if (!g.krInhaber || typeof g.krInhaber !== 'object') g.krInhaber = {}; g.krInhaber[id] = t.value; }
+      else { const k = g.konten.find(x => x.id === id); if (k) k.inhaber = t.value; }
+      t.blur();
+      saveState(); render();
+      return;
+    }
     if (t && t.name === 'monat' && t.form && t.form.id === 'x-gform' && /^\d{4}-\d{2}$/.test(t.value)) { gMonth = t.value; t.blur(); renderGuthaben(); }
   });
   document.body.addEventListener('submit', (e) => {
@@ -522,6 +549,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (gKEdit && KR.some(k => k[0] === gKEdit)) {
       if (!g.krNamen || typeof g.krNamen !== 'object') g.krNamen = {};
       g.krNamen[gKEdit] = name;
+      if (!g.krInhaber || typeof g.krInhaber !== 'object') g.krInhaber = {};
+      g.krInhaber[gKEdit] = inhaber;
       gKEdit = null;
       if (document.activeElement) document.activeElement.blur();
       saveState(); render();
