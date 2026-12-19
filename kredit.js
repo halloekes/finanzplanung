@@ -139,6 +139,8 @@ const CSS = `
 .kr-table tr.kr-cur td{background:var(--accent-soft)}
 .kr-table tr.kr-cur td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .kr-d{display:inline-block;min-width:3.9rem;margin-left:.4rem;font-size:.78rem;font-weight:600;text-align:right}
+.kr-d2{display:inline-flex;flex-direction:column;align-items:flex-end;vertical-align:middle;min-width:5.6rem;line-height:1.25}
+.kr-dm{font-size:.68rem;font-weight:500;white-space:nowrap}
 .kr-plan{max-height:30rem;overflow:auto}
 .kr-plan thead th{position:sticky;top:0;background:var(--bg-elevated);z-index:1}
 .kr-table tr.kr-end td{background:rgba(184,137,59,.16)}
@@ -279,7 +281,7 @@ function update() {
     '<div class="kr-card kr-kpi"><div class="kr-eyebrow">Zielerreichung</div><div class="kr-big">' + Math.round(cur.netNow / ziel * 100) + ' %</div><div class="kr-sub">Ziel aus dem Topf ' + eur(ziel) + (bK ? ' (nach Bausparer)' : (P.bausparerBetrag > 0 ? ' (ohne Bausparer)' : '')) + '</div></div>' +
     '<div class="kr-card kr-kpi"><div class="kr-eyebrow">' + (be <= 0 ? 'Puffer: Depot darf fallen um p.a.' : 'Nötige Depotrendite p.a.') + '</div><div class="kr-big ' + (be <= 0 ? 'kr-ok' : 'kr-bad') + '">' + (Math.abs(be) * 100).toFixed(1).replace('.', ',') + ' %</div><div class="kr-sub">' + (be <= 0 ? 'So viel darf das Depot ab heute pro Jahr verlieren, und es reicht trotzdem. Cash und Einzahlungen laufen dabei wie geplant weiter.' : 'So viel muss das Depot pro Jahr bringen, damit es reicht.') + '</div></div>' +
     '<div class="kr-card kr-kpi"><div class="kr-eyebrow">Fertig vor Stichtag</div><div class="kr-big">' + ahead + ' Mon.</div><div class="kr-sub">bei ' + pct(wi.r) + ' Rendite, beide ablösbar ab ' + mOr(cur.firstB) + '</div></div>' +
-    '<div class="kr-card kr-kpi"><div class="kr-eyebrow">Vermögen netto</div><div class="kr-big">' + eur(cur.netNow) + '</div><div class="kr-sub">davon Cash ' + eur(cur.cashNow) + '</div></div>';
+    '<div class="kr-card kr-kpi"><div class="kr-eyebrow">Vermögen netto</div><div class="kr-big">' + eur(cur.netNow) + '</div><div class="kr-sub">davon Cash ' + eur(cur.cashNow) + '</div>' + vmDelta(P, S) + '</div>';
 
   $('kr-chart').innerHTML = chart(cur, ref, S);
   $('kr-hover').textContent = 'Grün: Vermögen netto bei ' + pct(wi.r) + ' · gepunktet: Vergleich bei 0 % · gestrichelt: offene Restschuld. Mit der Maus über den Chart fahren zeigt die Monatswerte.';
@@ -329,6 +331,28 @@ function dl(cur, prev) {
   if (!(prev > 0)) return '<span class="kr-d"></span>';
   const d = cur / prev - 1;
   return '<span class="kr-d ' + (d >= 0 ? 'kr-ok' : 'kr-bad') + '">' + (d >= 0 ? '+' : '−') + (Math.abs(d) * 100).toFixed(1).replace('.', ',') + ' %</span>';
+}
+
+// Veränderung der eingetragenen Summe zum vorherigen Stand: in €, in % und als reine Rendite der Depots
+function vmDelta(P, S) {
+  if (S.length < 2) return '';
+  const s = S[S.length - 1], p = S[S.length - 2], mon = Math.max(1, ymi(s.monat) - ymi(p.monat));
+  const sum = x => x.cash + x.tr + x.ing, d = sum(s) - sum(p), dep = p.tr + p.ing;
+  const markt = (s.tr - p.tr - mon * (P.trSparplan || 0) - (s.kaufTr || 0)) + (s.ing - p.ing - mon * (P.ingSparplan || 0) - (s.kaufIng || 0));
+  const sg = v => (v >= 0 ? '+' : '−'), pr = v => sg(v) + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
+  const line = (label, v, q) => '<div class="kr-kv"><span>' + label + '</span><span class="kr-num ' + (v >= 0 ? 'kr-ok' : 'kr-bad') + '">' + sg(v) + eur(Math.abs(v)) + ' · ' + pr(q) + '</span></div>';
+  return '<div style="border-top:1px solid var(--line);margin-top:.6rem;padding-top:.5rem;font-size:.82rem">' +
+    line('Zum Vormonat', d, sum(p) > 0 ? d / sum(p) : 0) +
+    line('Reine Rendite', markt, dep > 0 ? markt / dep : 0) +
+    '<div class="kr-sub" style="margin-top:.3rem">Reine Rendite: Kursbewegung der Depots ohne Sparraten und Depotkäufe, bezogen auf den Depotwert im Vormonat. Basis sind die eingetragenen Stände vor Steuer.</div></div>';
+}
+
+// Zwei Werte je Depot: Gesamtveränderung und darunter die reine Marktbewegung (ohne Sparraten und Depotkäufe)
+function dl2(cur, prev, zufluss) {
+  if (!(prev > 0)) return '<span class="kr-d"></span>';
+  const f = d => (d >= 0 ? '+' : '−') + (Math.abs(d) * 100).toFixed(1).replace('.', ',') + ' %';
+  const g = cur / prev - 1, m = (cur - zufluss) / prev - 1;
+  return '<span class="kr-d kr-d2"><span class="' + (g >= 0 ? 'kr-ok' : 'kr-bad') + '">' + f(g) + '</span><span class="kr-dm ' + (m >= 0 ? 'kr-ok' : 'kr-bad') + '">Markt ' + f(m) + '</span></span>';
 }
 
 function bwTable(last) {
@@ -384,7 +408,7 @@ function renderKredit() {
     return;
   }
   const P = k.params, S = k.staende, last = ymi(S[S.length - 1].monat);
-  const rows = S.slice(-8).reverse().map(s => { const p = S[S.indexOf(s) - 1]; return '<tr><td>' + mmY(ymi(s.monat)) + '</td><td class="kr-num">' + eur(s.cash) + '</td><td class="kr-num">' + eur(s.tr) + dl(s.tr, p && p.tr) + '</td><td class="kr-num">' + eur(s.ing) + dl(s.ing, p && p.ing) + '</td><td class="kr-num">' + eur(s.cash + s.tr + s.ing) + dl(s.cash + s.tr + s.ing, p && p.cash + p.tr + p.ing) + '</td><td class="kr-num">' + ((s.kaufTr || s.kaufIng) ? eur((s.kaufTr || 0) + (s.kaufIng || 0)) : '–') + '</td><td>' +
+  const rows = S.slice(-8).reverse().map(s => { const p = S[S.indexOf(s) - 1]; const mon = p ? Math.max(1, ymi(s.monat) - ymi(p.monat)) : 0; return '<tr><td>' + mmY(ymi(s.monat)) + '</td><td class="kr-num">' + eur(s.cash) + '</td><td class="kr-num">' + eur(s.tr) + dl2(s.tr, p && p.tr, mon * (P.trSparplan || 0) + (s.kaufTr || 0)) + '</td><td class="kr-num">' + eur(s.ing) + dl2(s.ing, p && p.ing, mon * (P.ingSparplan || 0) + (s.kaufIng || 0)) + '</td><td class="kr-num">' + eur(s.cash + s.tr + s.ing) + dl(s.cash + s.tr + s.ing, p && p.cash + p.tr + p.ing) + '</td><td class="kr-num">' + ((s.kaufTr || s.kaufIng) ? eur((s.kaufTr || 0) + (s.kaufIng || 0)) : '–') + '</td><td>' +
     (s.monat === S[0].monat ? '<span class="kr-sub">Basis</span>' : '<button type="button" class="kr-x" data-kr="del" data-m="' + esc(s.monat) + '" aria-label="Stand ' + mmY(ymi(s.monat)) + ' löschen">×</button>') + '</td></tr>'; }).join('');
   root.innerHTML = '<div class="kr-wrap">' +
     '<div class="section-desc" style="margin:0" id="kr-status"></div><div id="kr-banner"></div>' +
@@ -397,7 +421,7 @@ function renderKredit() {
     '<div id="kr-wi" style="border-top:1px solid var(--line);padding-top:.7rem"></div><button class="btn btn-secondary" type="button" data-kr="reset">Zurück zum Plan</button></div></div>' +
     '<div class="kr-card"><h3 class="kr-h">Fünf Renditeszenarien</h3><div class="kr-scroll" id="kr-scen"></div><div class="kr-sub" style="margin-top:.6rem">Netto jeweils vor der Ablösung des im Monat fälligen Kredits, Steuerabschlag auf Kursgewinne abgezogen. Die Szenarien übernehmen Zusatz-Sparrate und Bausparer aus „Was wäre, wenn“.</div><div class="kr-sub" id="kr-scen-cur" style="margin-top:.4rem"></div></div>' +
     '<div class="kr-row" id="kr-cards"></div>' +
-    '<div class="kr-card"><h3 class="kr-h">Stände eintragen</h3>' + standForm(iym(last + 1)) + '<div class="kr-scroll" style="margin-top:1rem"><table class="kr-table"><thead><tr><th>Monat</th><th>TR Cash</th><th>TR Portfolio</th><th>ING Depot</th><th>Summe</th><th>Depotkauf</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="kr-sub" style="margin-top:.5rem">Prozentwerte: Veränderung zum vorherigen Stand, einschließlich Sparraten und Depotkäufen.</div></div>' +
+    '<div class="kr-card"><h3 class="kr-h">Stände eintragen</h3>' + standForm(iym(last + 1)) + '<div class="kr-scroll" style="margin-top:1rem"><table class="kr-table"><thead><tr><th>Monat</th><th>TR Cash</th><th>TR Portfolio</th><th>ING Depot</th><th>Summe</th><th>Depotkauf</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="kr-sub" style="margin-top:.5rem">Prozentwerte: Veränderung zum vorherigen Stand. Oben einschließlich Sparraten und Depotkäufen, darunter „Markt“ ohne sie, also die reine Kursentwicklung. Summe: Gesamtveränderung.</div></div>' +
     '<div class="kr-card"><h3 class="kr-h">Geplante Ein- und Auszahlungen Trade Republic Tagesgeld</h3><div class="kr-form">' +
     '<label class="kr-f">Monat<input type="month" id="kr-b-m" value="' + iym(last + 1) + '"></label>' +
     '<label class="kr-f">Betrag (€, Auszahlung mit Minus)<input type="text" inputmode="text" id="kr-b-v"></label>' +
