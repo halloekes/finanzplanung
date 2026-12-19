@@ -650,20 +650,13 @@ header {
   white-space: pre-wrap;
 }
 #note-pop[hidden] { display: none; }
-/* Bezeichnung bleibt beim horizontalen Scrollen stehen */
+/* Bezugspunkt für das i-Symbol in der Bezeichnungsspalte */
 .tab-content:not([data-content="versicherungen"]) .data-table thead th:nth-child(2),
 .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
 .tab-content[data-content="versicherungen"] .data-table thead th:nth-child(3),
 .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) {
-  position: sticky;
-  left: 0;
-  z-index: 2;
+  position: relative;
   padding-right: 1.9rem;
-  box-shadow: 1px 0 0 var(--line);
-}
-.tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
-.tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) {
-  background: var(--bg-elevated);
 }
 .data-table tbody tr.inactive.in-section {
   opacity: 0.65;
@@ -1107,17 +1100,13 @@ footer {
   }
   .data-table thead th, .data-table tbody td { padding: 0.5rem 0.6rem; white-space: nowrap; }
   .data-table td:nth-child(2) { white-space: normal; min-width: 180px; } /* Bezeichnung darf wrappen */
-  /* feste Bezeichnungsspalte: schmal halten, Text darf umbrechen */
+  /* Bezeichnungsspalte: schmal halten, Text darf umbrechen */
   .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
   .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) { white-space: normal; min-width: 0; }
   .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2) > div,
   .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) > div { max-width: 10.5rem; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
   .tab-content[data-content="versicherungen"] .data-table td:nth-child(2) { min-width: 0; white-space: nowrap; }
   .data-table thead th:nth-child(1), .data-table tbody td:nth-child(1) { width: 2.4rem; min-width: 2.4rem; max-width: 2.4rem; box-sizing: border-box; }
-  .tab-content:not([data-content="versicherungen"]) .data-table thead th:nth-child(2),
-  .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
-  .tab-content[data-content="versicherungen"] .data-table thead th:nth-child(3),
-  .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) { left: 2.4rem; }
   .tab-content:not([data-content="versicherungen"]) .data-table thead .filter-row th:nth-child(2) input,
   .tab-content[data-content="versicherungen"] .data-table thead .filter-row th:nth-child(3) input { width: 8.5rem; min-width: 0; }
   .data-table .col-num { text-align: right; }
