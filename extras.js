@@ -85,7 +85,11 @@ body.x-readonly .x-rate { pointer-events: none; border-color: transparent; }
 .x-grip { cursor: grab; color: var(--ink-soft); padding: 0 0.35rem 0 0; user-select: none; }
 .x-table tr.x-rdrag td { opacity: 0.4; }
 .x-table tr.x-drop-t td { box-shadow: inset 0 3px 0 var(--gold); } .x-table tr.x-drop-b td { box-shadow: inset 0 -3px 0 var(--gold); }
-@media (hover: none) { .x-grip { display: none; } }
+.x-grip { touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (hover: none) { .x-grip { padding: 0.5rem 0.6rem 0.5rem 0.1rem; font-size: 1.1rem; } }
+.nav-edit-row { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.nav-edit-row::before { content: '⠿'; color: var(--ink-soft); margin-right: 0.2rem; }
+.nav-edit-row.x-rdrag { opacity: 0.4; } .nav-edit-row.x-drop-t { box-shadow: inset 0 3px 0 var(--gold); } .nav-edit-row.x-drop-b { box-shadow: inset 0 -3px 0 var(--gold); }
 .tab-btn.x-drag { opacity: 0.4; }
 .tab-btn.x-drop-l { box-shadow: inset 3px 0 0 var(--gold); } .tab-btn.x-drop-r { box-shadow: inset -3px 0 0 var(--gold); }
 #x-simbar { position: fixed; left: 50%; top: 0.6rem; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; max-width: calc(100vw - 1.2rem); background: var(--gold); color: #1a1a1a; border-radius: 14px; padding: 0.55rem 0.9rem; font-size: 0.82rem; box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
@@ -428,7 +432,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
         ['Freistellungsaufträge', 'Verteilung des Sparerpauschbetrags auf die Banken.'],
         ['Kreditablösung', 'Reicht das Ersparte, um die beiden Hauskredite zum Ende der Zinsbindung abzulösen? Mit Hochrechnung, Szenarien und Rendite der Depots.']
       ].map(r => '<tr><td style="white-space:nowrap"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table></div>') +
-      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste oben auf der Seite zeigt, was in den nächsten 60 Tagen fällig ist. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Dort lässt sich die Leiste anpassen. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
+      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste oben auf der Seite zeigt, was in den nächsten 60 Tagen fällig ist. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Über „Leiste anpassen“ lassen sich die Einträge mit dem Finger an eine andere Stelle ziehen; die Konten im Tab Guthaben über den Griff links in der Zeile. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
   }
 
   // ───────── Tab „Guthaben“ ─────────
@@ -720,6 +724,50 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       } else clearRows();
     });
     document.body.addEventListener('dragend', () => { rowKey = null; clearRows(); });
+  }
+
+  // ───────── Ziehen mit dem Finger: Leiste im „Mehr“-Menü und Konten (über den Griff) ─────────
+  {
+    let d = null;
+    const navRows = () => Array.from(document.querySelectorAll('#nav-sheet .nav-edit-row'));
+    const cfgOf = (el, mouse) => {
+      if (!el.closest) return null;
+      const nr = el.closest('.nav-edit-row');
+      if (nr && !el.closest('button') && nr.querySelector('[data-nav-move]')) return { row: nr, rows: navRows, key: r => r.querySelector('[data-nav-move]').dataset.navMove,
+        commit: (key, ziel, after) => { const o = navOrder().filter(k => k !== key); o.splice(o.indexOf(ziel) + (after ? 1 : 0), 0, key); ls.set('cf-nav', JSON.stringify(o)); renderBottomNav(); renderNavSheet(); } };
+      const grip = !mouse && el.closest('.x-grip'), kr = grip && grip.closest('tr[data-x-krow]');
+      if (kr) return { row: kr, rows: () => Array.from(document.querySelectorAll('tr[data-x-krow]')), key: r => r.dataset.xKrow,
+        commit: (key, ziel, after) => { const ids = konten().map(k => k.id).filter(id => id !== key); ids.splice(ids.indexOf(ziel) + (after ? 1 : 0), 0, key); pushHistory(); G().reihenfolge = ids; if (document.activeElement) document.activeElement.blur(); saveState(); render(); } };
+      return null;
+    };
+    const clear = () => { if (d) d.c.rows().forEach(r => r.classList.remove('x-rdrag', 'x-drop-t', 'x-drop-b')); };
+    document.addEventListener('pointerdown', (e) => {
+      if (document.body.classList.contains('x-readonly')) return;
+      const c = cfgOf(e.target, e.pointerType === 'mouse'); if (!c) return;
+      d = { c, key: c.key(c.row), y0: e.clientY, moved: false, ziel: null, after: false };
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      if (!d.moved && Math.abs(e.clientY - d.y0) < 6) return;
+      d.moved = true;
+      if (e.cancelable) e.preventDefault();
+      const rows = d.c.rows(); if (!rows.length) return;
+      clear();
+      const self = rows.find(r => d.c.key(r) === d.key); if (self) self.classList.add('x-rdrag');
+      let t = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
+      if (!t) t = e.clientY < rows[0].getBoundingClientRect().top ? rows[0] : e.clientY > rows[rows.length - 1].getBoundingClientRect().bottom ? rows[rows.length - 1] : null;
+      if (!t || d.c.key(t) === d.key) { d.ziel = null; return; }
+      const b = t.getBoundingClientRect();
+      d.ziel = d.c.key(t); d.after = e.clientY >= b.top + b.height / 2;
+      t.classList.add(d.after ? 'x-drop-b' : 'x-drop-t');
+    }, { passive: false });
+    const ende = (e) => {
+      if (!d) return;
+      const x = d; clear(); d = null;
+      if (e.type === 'pointerup' && x.moved && x.ziel) x.c.commit(x.key, x.ziel, x.after);
+    };
+    document.addEventListener('pointerup', ende);
+    document.addEventListener('pointercancel', ende);
   }
 
   // ───────── Tab-Leiste am Laptop per Ziehen umsortieren (pro Gerät gespeichert) ─────────
