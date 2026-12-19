@@ -57,6 +57,16 @@
 .x-form input, .x-form select { font: inherit; font-size: 0.82rem; padding: 0.4rem 0.55rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); min-width: 0; }
 .x-form input[name="name"] { flex: 2 1 10rem; } .x-form input[name="wert"] { flex: 1 1 6rem; }
 .x-del { border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: 0.9rem; }
+.x-grows { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.6rem 1rem; margin: 0.8rem 0; }
+.x-grow { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.84rem; }
+.x-grow .p { font-size: 0.72rem; color: var(--ink-muted); }
+.x-grow input, .x-gmon input { font: inherit; font-size: 0.9rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); min-width: 0; font-family: 'JetBrains Mono', monospace; }
+.x-gmon { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.84rem; font-weight: 600; }
+.x-table tr.x-click { cursor: pointer; } .x-table tr.x-click:hover td { background: var(--bg-subtle); }
+.x-table tr.x-sel td { background: var(--accent-soft); }
+.x-table td.x-carry { color: var(--ink-soft); }
+.tab-btn.x-drag { opacity: 0.4; }
+.tab-btn.x-drop-l { box-shadow: inset 3px 0 0 var(--gold); } .tab-btn.x-drop-r { box-shadow: inset -3px 0 0 var(--gold); }
 #x-simbar { position: fixed; left: 50%; top: 0.6rem; transform: translateX(-50%); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; max-width: calc(100vw - 1.2rem); background: var(--gold); color: #1a1a1a; border-radius: 14px; padding: 0.55rem 0.9rem; font-size: 0.82rem; box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
 #x-simbar[hidden], #x-ropill[hidden] { display: none; }
 #x-simbar b { font-family: 'JetBrains Mono', monospace; }
@@ -73,6 +83,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   if (typeof NAV_ICONS !== 'undefined') {
     NAV_ICONS.cockpit = '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>';
     NAV_SHORT.cockpit = 'Überblick';
+    NAV_ICONS.guthaben = '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17a1 1 0 0 1 1 1v2"/><path d="M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1.1"/>';
+    NAV_SHORT.guthaben = 'Guthaben';
   }
   const bar = document.querySelector('.tab-bar'), tabsSec = document.querySelector('.tabs');
   if (bar && tabsSec && !document.querySelector('.tab-btn[data-tab="cockpit"]')) {
@@ -82,6 +94,16 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     bar.insertBefore(b, bar.firstChild);
     const c = document.createElement('div');
     c.className = 'tab-content'; c.dataset.content = 'cockpit'; c.id = 'x-cockpit';
+    tabsSec.insertBefore(c, tabsSec.querySelector('.tab-content'));
+  }
+  if (bar && tabsSec && !document.querySelector('.tab-btn[data-tab="guthaben"]')) {
+    const b = document.createElement('button');
+    b.className = 'tab-btn'; b.dataset.tab = 'guthaben';
+    b.innerHTML = (typeof navSvg === 'function' ? navSvg('guthaben') : '') + 'Guthaben';
+    const first = bar.querySelector('.tab-btn[data-tab="cockpit"]');
+    bar.insertBefore(b, first ? first.nextSibling : bar.firstChild);
+    const c = document.createElement('div');
+    c.className = 'tab-content'; c.dataset.content = 'guthaben'; c.id = 'x-guthaben';
     tabsSec.insertBefore(c, tabsSec.querySelector('.tab-content'));
   }
   const up = document.createElement('section');
@@ -122,22 +144,54 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const fix = c.sumA - sparen - c.sumByCat.Lebenshaltung - c.sumByCat.Rücklage;
     return { c, sparen, fix, sparquote: c.sumE > 0 ? sparen / c.sumE : 0, fixquote: c.sumE > 0 ? fix / c.sumE : 0 };
   }
-  function autoVermoegen() {
-    const k = state.kredit, rows = [];
-    if (k && Array.isArray(k.staende) && k.staende.length) {
-      const s = k.staende[k.staende.length - 1], stand = 'Stand ' + mmY(s.monat);
-      rows.push({ name: 'Trade Republic Cash', typ: 'Cash', wert: s.cash, stand, auto: true });
-      rows.push({ name: 'Trade Republic Portfolio', typ: 'Depot', wert: s.tr, stand, auto: true });
-      rows.push({ name: 'ING-Depot Kreditablösung', typ: 'Depot', wert: s.ing, stand, auto: true });
+  // Guthaben: eigene Konten in state.guthaben.konten, Monatsstände in state.guthaben.staende[Monat][Konto].
+  // Die drei festen Konten lesen und schreiben state.kredit.staende und speisen so die Kreditablösung.
+  const KR = [['kr_cash', 'Trade Republic Cash', 'Cash', 'cash'], ['kr_tr', 'Trade Republic Portfolio', 'Depot', 'tr'], ['kr_ing', 'ING-Depot Kreditablösung', 'Depot', 'ing']];
+  const TYPEN = ['Depot', 'Cash', 'Police', 'Immobilie', 'Sonstiges', 'Schuld'];
+  function G() {
+    if (!state.guthaben || typeof state.guthaben !== 'object') state.guthaben = { konten: [], staende: {} };
+    const g = state.guthaben;
+    if (!Array.isArray(g.konten)) g.konten = [];
+    if (!g.staende || typeof g.staende !== 'object') g.staende = {};
+    if (Array.isArray(state.vermoegen) && state.vermoegen.length) {
+      state.vermoegen.forEach(v => {
+        const id = 'g_' + String(v.id || Date.now().toString(36)).replace(/^vm_/, '');
+        if (!g.konten.some(k => k.id === id)) g.konten.push({ id, name: v.name, typ: v.typ });
+        const m = String(v.stand || ymd(new Date())).slice(0, 7);
+        (g.staende[m] = g.staende[m] || {})[id] = Number(v.wert) || 0;
+      });
+      state.vermoegen = [];
     }
+    return g;
+  }
+  function krStaende() { const k = state.kredit; return k && Array.isArray(k.staende) ? k.staende : []; }
+  function konten() { return KR.map(k => ({ id: k[0], name: k[1], typ: k[2], kr: k[3] })).concat(G().konten); }
+  function wertIn(k, m) {
+    if (k.kr) { const s = krStaende().find(x => x.monat === m); return s && s[k.kr] != null ? Number(s[k.kr]) : null; }
+    const r = G().staende[m]; return r && r[k.id] != null ? Number(r[k.id]) : null;
+  }
+  function monate() {
+    const set = {}, st = G().staende;
+    krStaende().forEach(x => { set[x.monat] = 1; });
+    Object.keys(st).forEach(m => { if (st[m] && Object.keys(st[m]).length) set[m] = 1; });
+    return Object.keys(set).sort();
+  }
+  function letzter(k, bis) {
+    const ms = monate();
+    for (let i = ms.length - 1; i >= 0; i--) { if (bis && ms[i] > bis) continue; const w = wertIn(k, ms[i]); if (w != null) return { monat: ms[i], wert: w }; }
+    return null;
+  }
+  function guthabenRows(bis) {
+    return konten().map(k => { const l = letzter(k, bis); return l ? { id: k.id, name: k.name, typ: k.typ, wert: l.wert, monat: l.monat, stand: 'Stand ' + mmY(l.monat) } : null; }).filter(Boolean);
+  }
+  function summeGuthaben(bis) { return guthabenRows(bis).reduce((s, r) => s + (r.typ === 'Schuld' ? -r.wert : r.wert), 0); }
+  function vermoegenRows() {
+    const rows = guthabenRows(), k = state.kredit;
     if (k && k.params) {
-      if (k.params.kleinSaldo > 0) rows.push({ name: 'Hauskredit klein', typ: 'Schuld', wert: k.params.kleinSaldo, stand: 'laut Einstellungen', auto: true });
-      if (k.params.grossSaldo > 0) rows.push({ name: 'Hauskredit groß', typ: 'Schuld', wert: k.params.grossSaldo, stand: 'laut Einstellungen', auto: true });
+      if (k.params.kleinSaldo > 0) rows.push({ name: 'Hauskredit klein', typ: 'Schuld', wert: k.params.kleinSaldo, stand: 'laut Kreditablösung' });
+      if (k.params.grossSaldo > 0) rows.push({ name: 'Hauskredit groß', typ: 'Schuld', wert: k.params.grossSaldo, stand: 'laut Kreditablösung' });
     }
     return rows;
-  }
-  function vermoegenRows() {
-    return autoVermoegen().concat((state.vermoegen || []).map(v => ({ id: v.id, name: v.name, typ: v.typ, wert: Number(v.wert) || 0, stand: v.stand ? 'Stand ' + fmtDateDe(v.stand) : '' })));
   }
   function netto(rows) { return rows.reduce((s, r) => s + (r.typ === 'Schuld' ? -r.wert : r.wert), 0); }
 
@@ -199,7 +253,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const k = state.kredit;
     if (k && k.params && Array.isArray(k.staende)) {
       const tag = Number(k.params.tag) || 20, cur = ym(today);
-      if (!k.staende.some(s => s.monat === cur)) items.push({ d: cur + '-' + pad(tag), chip: 'Depot', text: 'Depotstände für ' + mmY(cur) + ' eintragen', tab: 'kredit' });
+      if (!k.staende.some(s => s.monat === cur)) items.push({ d: cur + '-' + pad(tag), chip: 'Depot', text: 'Depotstände für ' + mmY(cur) + ' eintragen', tab: 'guthaben' });
       [['kleinEnde', 'kleiner Kredit'], ['grossEnde', 'großer Kredit']].forEach(x => {
         const e = k.params[x[0]]; if (!/^\d{4}-\d{2}$/.test(e || '')) return;
         const dt = new Date(Number(e.slice(0, 4)), Number(e.slice(5)) - 1 - (Number(k.params.vorlauf) || 24), 1), d = ymd(dt);
@@ -277,22 +331,90 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   }
 
   // ───────── 7. Vermögen ─────────
-  let vEdit = null;
   function renderVermoegen() {
-    const ed = vEdit ? (state.vermoegen || []).find(v => v.id === vEdit) : null;
-    if (!ed) vEdit = null;
-    const sel = t => '<option' + (ed && ed.typ === t ? ' selected' : '') + '>' + t + '</option>';
     const rows = vermoegenRows(), n = netto(rows), cur = ym(new Date());
     const hist = (state.vermoegenHistory || []).filter(h => h.monat < cur), prev = hist[hist.length - 1];
     const sum = t => rows.filter(r => r.typ === t).reduce((s, r) => s + r.wert, 0);
-    return '<div class="x-card"><h3 class="x-h">Vermögen</h3><p class="x-sub">Depots und Kredite kommen aus der Kreditablösung. Alles andere trägst du unten selbst ein, zum Beispiel weitere Depots, Rückkaufswerte oder das Haus.</p>' +
+    return '<div class="x-card"><h3 class="x-h">Vermögen</h3><p class="x-sub">Zusammenfassung aus dem Tab Guthaben, jeweils mit dem letzten eingetragenen Stand. Die Hauskredite kommen aus der Kreditablösung.</p>' +
       '<div class="x-grid" style="margin-bottom:0.9rem"><div class="x-kpi"><div class="x-eyebrow">Nettovermögen</div><div class="v">' + eur0(n) + '</div><div class="d">' + (prev ? (n - prev.netto >= 0 ? '+' : '−') + eur0(Math.abs(n - prev.netto)) + ' seit ' + mmY(prev.monat) : 'Verlauf wird ab jetzt monatlich festgehalten') + '</div></div>' +
       '<div class="x-kpi"><div class="x-eyebrow">Guthaben</div><div class="v">' + eur0(n + sum('Schuld')) + '</div><div class="d">Depots ' + eur0(sum('Depot')) + ' · Cash ' + eur0(sum('Cash')) + '</div></div>' +
       '<div class="x-kpi"><div class="x-eyebrow">Schulden</div><div class="v">' + eur0(sum('Schuld')) + '</div><div class="d">&nbsp;</div></div></div>' +
-      '<div class="x-scroll"><table class="x-table"><thead><tr><th>Posten</th><th>Art</th><th class="num">Wert</th><th>Stand</th><th></th></tr></thead><tbody>' +
-      rows.map(r => '<tr><td>' + esc(r.name) + '</td><td class="x-muted">' + esc(r.typ) + '</td><td class="num">' + (r.typ === 'Schuld' ? '−' : '') + fmtEur(r.wert) + '</td><td class="x-muted">' + esc(r.stand || '') + '</td><td>' + (r.id ? '<button type="button" class="x-del x-edit" data-x-vedit="' + esc(r.id) + '" title="Bearbeiten">✎</button><button type="button" class="x-del x-edit" data-x-vdel="' + esc(r.id) + '" title="Löschen">✕</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<form class="x-form x-edit" id="x-vform"><input name="name" placeholder="Posten, z.B. Scalable grow grow grow" required value="' + (ed ? esc(ed.name) : '') + '"><select name="typ">' + ['Depot', 'Cash', 'Police', 'Immobilie', 'Sonstiges', 'Schuld'].map(sel).join('') + '</select><input name="wert" type="number" step="0.01" placeholder="Wert in €" required value="' + (ed ? esc(ed.wert) : '') + '"><input name="stand" type="date" value="' + (ed ? ymd(new Date()) : '') + '"><button class="x-btn dark" type="submit">' + (ed ? 'Speichern' : 'Hinzufügen') + '</button>' + (ed ? '<button class="x-btn" type="button" data-x-vcancel="1">Abbrechen</button>' : '') + '</form>' +
-      (ed ? '<p class="x-sub" style="margin:0.5rem 0 0">Du bearbeitest „' + esc(ed.name) + '“. Das Datum steht auf heute, weil du vermutlich einen neuen Stand einträgst.</p>' : '') + '</div>';
+      '<div class="x-scroll"><table class="x-table"><thead><tr><th>Posten</th><th>Art</th><th class="num">Wert</th><th>Stand</th></tr></thead><tbody>' +
+      rows.map(r => '<tr><td>' + esc(r.name) + '</td><td class="x-muted">' + esc(r.typ) + '</td><td class="num">' + (r.typ === 'Schuld' ? '−' : '') + fmtEur(r.wert) + '</td><td class="x-muted">' + esc(r.stand || '') + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<div style="margin-top:0.8rem"><button type="button" class="x-btn dark" data-x-go="guthaben">Stände im Tab Guthaben eintragen</button></div></div>';
+  }
+
+  // ───────── Tab „Guthaben“ ─────────
+  let gMonth = null, gKEdit = null;
+  const numDe = v => {
+    let t = String(v == null ? '' : v).replace(/[\s€]/g, '');
+    if (!t) return null;
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    const n = Number(t); return isFinite(n) ? n : NaN;
+  };
+  const inDe = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+  function renderGuthaben() {
+    const el = $('x-guthaben'); if (!el) return;
+    const ae = document.activeElement;
+    if (ae && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;
+    const ks = konten(), ms = monate(), m = gMonth || ym(new Date());
+    const last = ms[ms.length - 1], prevM = ms.length > 1 ? ms[ms.length - 2] : null;
+    const total = last ? summeGuthaben(last) : 0, before = prevM ? summeGuthaben(prevM) : null;
+    const kst = krStaende().find(x => x.monat === m), base = !krStaende().length || m === krStaende()[0].monat;
+    const row = k => { const w = wertIn(k, m), l = letzter(k, m < (last || m) ? m : null), vor = letzter(k);
+      const ref = w == null ? (vor ? 'zuletzt ' + fmtEur(vor.wert) + ' (' + mmY(vor.monat) + ')' : 'noch kein Stand') : 'für ' + mmY(m) + ' eingetragen';
+      return '<label class="x-grow"><span>' + esc(k.name) + ' <span class="x-chip">' + esc(k.typ) + '</span>' + (k.kr ? ' <span class="x-chip">Kreditablösung</span>' : '') + '</span><input type="text" inputmode="decimal" name="w_' + esc(k.id) + '" value="' + inDe(w) + '" placeholder="' + (vor ? inDe(vor.wert) : '0') + '"><span class="p">' + ref + '</span></label>'; };
+    const ked = gKEdit ? G().konten.find(k => k.id === gKEdit) : null;
+    if (!ked) gKEdit = null;
+    const shown = ms.slice(-24).reverse();
+    el.innerHTML =
+      '<div class="x-card"><div class="x-grid"><div class="x-kpi"><div class="x-eyebrow">Guthaben gesamt</div><div class="v">' + eur0(total) + '</div><div class="d">' + (last ? 'Stand ' + mmY(last) + ' · ' + ks.length + ' Konten' : 'Noch keine Stände eingetragen') + '</div></div>' +
+      '<div class="x-kpi"><div class="x-eyebrow">Zum Vormonat</div><div class="v ' + (before == null ? '' : total - before >= 0 ? 'x-up' : 'x-down') + '">' + (before == null ? '–' : (total - before >= 0 ? '+' : '−') + eur0(Math.abs(total - before))) + '</div><div class="d">' + (before == null ? 'braucht zwei Monate mit Ständen' : 'gegenüber ' + mmY(prevM) + ', einschließlich Einzahlungen und neu erfasster Konten') + '</div></div></div></div>' +
+      '<div class="x-card"><h3 class="x-h">Monatsstand eintragen</h3><p class="x-sub">Einmal im Monat die aktuellen Stände eintragen. Leere Felder bleiben beim letzten bekannten Wert. Die drei Konten mit dem Vermerk „Kreditablösung“ landen automatisch dort und müssen zusammen eingetragen werden. Für einen älteren Monat den Monat umstellen oder unten im Verlauf anklicken.</p>' +
+      '<form id="x-gform" class="x-edit"><label class="x-gmon">Monat <input type="month" name="monat" value="' + esc(m) + '"></label>' +
+      '<div class="x-grows">' + ks.map(row).join('') + '</div>' +
+      (base ? '' : '<div class="x-grows"><label class="x-grow"><span>Depotkauf TR aus Cash, einmalig</span><input type="text" inputmode="decimal" name="kaufTr" value="' + inDe(kst && kst.kaufTr ? kst.kaufTr : null) + '" placeholder="0"><span class="p">nur für die Renditerechnung in der Kreditablösung</span></label>' +
+        '<label class="x-grow"><span>Depotkauf ING aus Cash, einmalig</span><input type="text" inputmode="decimal" name="kaufIng" value="' + inDe(kst && kst.kaufIng ? kst.kaufIng : null) + '" placeholder="0"><span class="p">Sparraten zählen nicht dazu</span></label></div>') +
+      '<button class="x-btn dark" type="submit">Stand ' + mmY(m) + ' speichern</button></form></div>' +
+      '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst, zum Beispiel weitere Depots, Tagesgeld, Rückkaufswerte oder das Haus.</p>' +
+      '<div class="x-scroll"><table class="x-table"><thead><tr><th>Konto</th><th>Art</th><th class="num">Letzter Stand</th><th></th><th></th></tr></thead><tbody>' +
+      ks.map(k => { const l = letzter(k); return '<tr><td>' + esc(k.name) + '</td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
+        (k.kr ? '<span class="x-muted">fest · Kreditablösung</span>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="typ">' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
+      '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten. Graue Werte sind vom letzten Eintrag fortgeschrieben.</p>' +
+      (shown.length ? '<div class="x-scroll"><table class="x-table"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Summe</th></tr></thead><tbody>' +
+        shown.map(mo => '<tr class="x-click' + (mo === m ? ' x-sel' : '') + '" data-x-gmon="' + mo + '"><td>' + mmY(mo) + '</td>' + ks.map(k => { const w = wertIn(k, mo), l = w == null ? letzter(k, mo) : null;
+          return '<td class="num' + (w == null ? ' x-carry' : '') + '">' + (w != null ? (k.typ === 'Schuld' ? '−' : '') + fmtEur(w) : l ? (k.typ === 'Schuld' ? '−' : '') + fmtEur(l.wert) : '–') + '</td>'; }).join('') + '<td class="num"><b>' + fmtEur(summeGuthaben(mo)) + '</b></td></tr>').join('') + '</tbody></table></div>' : '<p class="x-muted">Noch keine Stände.</p>') + '</div>';
+  }
+  function saveGuthaben(form) {
+    const el = form.elements, m = el.namedItem('monat').value, ks = konten(), vals = {};
+    if (!/^\d{4}-\d{2}$/.test(m)) { showToast('Bitte einen Monat wählen'); return; }
+    for (const k of ks) { const v = numDe(el.namedItem('w_' + k.id).value); if (v !== null && !(v >= 0)) { showToast('„' + k.name + '“: bitte einen Betrag ab 0 eintragen'); return; } vals[k.id] = v; }
+    const kr = KR.map(k => vals[k[0]]), filled = kr.filter(v => v !== null).length, S0 = krStaende();
+    if (filled > 0 && filled < 3) { showToast('TR Cash, TR Portfolio und ING-Depot bitte zusammen eintragen'); return; }
+    if (filled === 3 && S0.length && m < S0[0].monat) { showToast('Der Monat liegt vor dem ersten Stand der Kreditablösung'); return; }
+    const kT = el.namedItem('kaufTr') ? numDe(el.namedItem('kaufTr').value) : null, kI = el.namedItem('kaufIng') ? numDe(el.namedItem('kaufIng').value) : null;
+    if ((kT !== null && !(kT >= 0)) || (kI !== null && !(kI >= 0))) { showToast('Depotkäufe bitte als positive Beträge eintragen'); return; }
+    pushHistory();
+    if (filled === 3) {
+      if (!state.kredit) state.kredit = { params: null, staende: [] };
+      const S = state.kredit.staende || (state.kredit.staende = []), base = !S.length || m === S[0].monat;
+      const rec = { monat: m, cash: kr[0], tr: kr[1], ing: kr[2] };
+      if (!base && kT > 0) rec.kaufTr = kT;
+      if (!base && kI > 0) rec.kaufIng = kI;
+      const at = S.findIndex(x => x.monat === m);
+      if (at >= 0) S[at] = rec; else S.push(rec);
+      S.sort((a, b) => a.monat < b.monat ? -1 : a.monat > b.monat ? 1 : 0);
+    }
+    const g = G(), r = g.staende[m] || {};
+    g.konten.forEach(k => { if (vals[k.id] === null) delete r[k.id]; else r[k.id] = vals[k.id]; });
+    if (Object.keys(r).length) g.staende[m] = r; else delete g.staende[m];
+    gMonth = m;
+    if (document.activeElement) document.activeElement.blur();
+    saveState(); render();
+    if (typeof window.renderKredit === 'function') window.renderKredit();
+    showToast('Stand ' + mmY(m) + ' gespeichert');
   }
 
   // ───────── 6. Änderungsprotokoll ─────────
@@ -338,13 +460,11 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   // ───────── Rendern ─────────
   function renderCockpit() {
     const el = $('x-cockpit'); if (!el) return;
-    const keep = document.activeElement && el.contains(document.activeElement) && document.activeElement.form && document.activeElement.form.id === 'x-vform';
-    if (keep) return;
     el.innerHTML = renderKpis() + renderCalendar() + renderVermoegen() + renderCover() + renderLog() + renderModes();
   }
   function renderExtras() {
     if (state !== lastRef && !simBackup) { lastRef = state; lastSnap = snapshot(); }
-    try { renderUpcoming(); renderCockpit(); renderSimbar(); } catch (err) { console.warn('extras render:', err); }
+    try { renderUpcoming(); renderCockpit(); renderGuthaben(); renderSimbar(); } catch (err) { console.warn('extras render:', err); }
   }
   const origRender = window.render;
   window.render = function () { const r = origRender.apply(this, arguments); renderExtras(); return r; };
@@ -359,38 +479,76 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (t.dataset && t.dataset.xSim) { setSim(t.dataset.xSim === '1'); return; }
     if (t.dataset && t.dataset.xRo) { if (simBackup) setSim(false); readOnly = true; ls.set('cf-readonly', '1'); render(); return; }
     if (t === ropill) { readOnly = false; ls.set('cf-readonly', '0'); render(); return; }
-    if (t.dataset && t.dataset.xVedit) {
-      vEdit = t.dataset.xVedit;
-      if (document.activeElement) document.activeElement.blur();
-      renderCockpit();
-      const w = document.querySelector('#x-vform [name="wert"]');
-      if (w) { w.focus(); w.select(); }
-      return;
-    }
-    if (t.dataset && t.dataset.xVcancel) { vEdit = null; if (document.activeElement) document.activeElement.blur(); renderCockpit(); return; }
-    if (t.dataset && t.dataset.xVdel) {
-      if (vEdit === t.dataset.xVdel) vEdit = null;
+    const gm = t.closest && t.closest('[data-x-gmon]');
+    if (gm) { gMonth = gm.dataset.xGmon; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const f = $('x-gform'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (t.dataset && t.dataset.xKedit) { gKEdit = t.dataset.xKedit; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const n = document.querySelector('#x-kform [name="name"]'); if (n) { n.focus(); n.select(); } return; }
+    if (t.dataset && t.dataset.xKcancel) { gKEdit = null; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); return; }
+    if (t.dataset && t.dataset.xKdel) {
+      const id = t.dataset.xKdel, g = G();
+      if (gKEdit === id) gKEdit = null;
       if (document.activeElement) document.activeElement.blur();
       pushHistory();
-      state.vermoegen = (state.vermoegen || []).filter(v => v.id !== t.dataset.xVdel);
+      g.konten = g.konten.filter(k => k.id !== id);
+      Object.keys(g.staende).forEach(m => { delete g.staende[m][id]; if (!Object.keys(g.staende[m]).length) delete g.staende[m]; });
       saveState(); render();
+      showToast('Konto gelöscht – lässt sich über „Rückgängig“ zurückholen');
     }
   });
+  document.body.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t && t.name === 'monat' && t.form && t.form.id === 'x-gform' && /^\d{4}-\d{2}$/.test(t.value)) { gMonth = t.value; t.blur(); renderGuthaben(); }
+  });
   document.body.addEventListener('submit', (e) => {
-    if (e.target.id !== 'x-vform') return;
+    if (e.target.id === 'x-gform') { e.preventDefault(); saveGuthaben(e.target); return; }
+    if (e.target.id !== 'x-kform') return;
     e.preventDefault();
-    const el = e.target.elements, name = el.namedItem('name').value.trim(), wert = parseFloat(el.namedItem('wert').value);
-    if (!name || !(wert >= 0)) return;
+    const el = e.target.elements, name = el.namedItem('name').value.trim(), typ = el.namedItem('typ').value;
+    if (!name) return;
     pushHistory();
-    if (!Array.isArray(state.vermoegen)) state.vermoegen = [];
-    const neu = { name, typ: el.namedItem('typ').value, wert, stand: el.namedItem('stand').value || ymd(new Date()) };
-    const alt = vEdit ? state.vermoegen.find(v => v.id === vEdit) : null;
-    if (alt) Object.assign(alt, neu); else state.vermoegen.push(Object.assign({ id: 'vm_' + Date.now().toString(36) }, neu));
-    vEdit = null;
+    const g = G(), alt = gKEdit ? g.konten.find(k => k.id === gKEdit) : null;
+    if (alt) { alt.name = name; alt.typ = typ; } else g.konten.push({ id: 'g_' + Date.now().toString(36), name, typ });
+    gKEdit = null;
     if (document.activeElement) document.activeElement.blur();
     saveState(); render();
   });
 
+  // ───────── Tab-Leiste am Laptop per Ziehen umsortieren (pro Gerät gespeichert) ─────────
+  if (bar) {
+    const keys = () => Array.from(bar.querySelectorAll('.tab-btn')).map(b => b.dataset.tab);
+    let saved = [];
+    try { saved = JSON.parse(ls.get('cf-tabs') || '[]'); } catch (err) {}
+    if (Array.isArray(saved) && saved.length) {
+      const btns = Array.from(bar.querySelectorAll('.tab-btn'));
+      saved.map(k => btns.find(b => b.dataset.tab === k)).filter(Boolean).concat(btns.filter(b => saved.indexOf(b.dataset.tab) < 0)).forEach(b => bar.appendChild(b));
+    }
+    let dragKey = null;
+    const clear = () => bar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('x-drag', 'x-drop-l', 'x-drop-r'));
+    bar.querySelectorAll('.tab-btn').forEach(b => { b.draggable = true; b.title = 'Ziehen, um die Reihenfolge zu ändern'; });
+    bar.addEventListener('dragstart', (e) => { const b = e.target.closest && e.target.closest('.tab-btn'); if (!b) return; dragKey = b.dataset.tab; b.classList.add('x-drag'); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragKey); } catch (err) {} } });
+    bar.addEventListener('dragover', (e) => {
+      if (!dragKey) return;
+      e.preventDefault();
+      const b = e.target.closest && e.target.closest('.tab-btn');
+      bar.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('x-drop-l', 'x-drop-r'));
+      if (!b || b.dataset.tab === dragKey) return;
+      const r = b.getBoundingClientRect();
+      b.classList.add(e.clientX < r.left + r.width / 2 ? 'x-drop-l' : 'x-drop-r');
+    });
+    bar.addEventListener('drop', (e) => {
+      if (!dragKey) return;
+      e.preventDefault();
+      const b = e.target.closest && e.target.closest('.tab-btn'), src = bar.querySelector('.tab-btn[data-tab="' + dragKey + '"]');
+      if (b && src && b !== src) {
+        const r = b.getBoundingClientRect();
+        bar.insertBefore(src, e.clientX < r.left + r.width / 2 ? b : b.nextSibling);
+        ls.set('cf-tabs', JSON.stringify(keys()));
+      }
+      dragKey = null; clear();
+    });
+    bar.addEventListener('dragend', () => { dragKey = null; clear(); });
+  }
+
   if (typeof renderBottomNav === 'function') renderBottomNav();
   renderExtras();
+  if (typeof window.renderKredit === 'function') { try { window.renderKredit(); } catch (err) {} }
 })();
