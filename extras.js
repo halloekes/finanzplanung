@@ -67,6 +67,8 @@
 .x-table td.x-carry { color: var(--ink-soft); }
 .x-table tr.x-grp td { font-weight: 700; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); }
 .x-chip.kind { color: var(--gold); border-color: var(--gold); }
+.x-table tr.x-grp2 td { font-weight: 600; color: var(--gold); border-top: 1px solid var(--line-strong); }
+.x-toggle { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; margin: 0 0 0.9rem; cursor: pointer; }
 .x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
 .x-inh.kind { color: var(--gold); border-color: var(--gold); }
 .x-del:disabled { opacity: 0.25; cursor: default; }
@@ -217,8 +219,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   function vermoegenRows() {
     const rows = guthabenRows(), k = state.kredit;
     if (k && k.params) {
-      if (k.params.kleinSaldo > 0) rows.push({ name: 'Hauskredit klein', typ: 'Schuld', inhaber: 'Eltern', wert: k.params.kleinSaldo, stand: 'laut Kreditablösung' });
-      if (k.params.grossSaldo > 0) rows.push({ name: 'Hauskredit groß', typ: 'Schuld', inhaber: 'Eltern', wert: k.params.grossSaldo, stand: 'laut Kreditablösung' });
+      if (k.params.kleinSaldo > 0) rows.push({ name: 'Hauskredit klein', typ: 'Schuld', kredit: true, inhaber: 'Eltern', wert: k.params.kleinSaldo, stand: 'laut Kreditablösung' });
+      if (k.params.grossSaldo > 0) rows.push({ name: 'Hauskredit groß', typ: 'Schuld', kredit: true, inhaber: 'Eltern', wert: k.params.grossSaldo, stand: 'laut Kreditablösung' });
     }
     return rows;
   }
@@ -362,19 +364,24 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
 
   // ───────── 7. Vermögen ─────────
   function renderVermoegen() {
-    const rows = vermoegenRows(), n = netto(rows), cur = ym(new Date());
+    const mitKredit = ls.get('cf-verm-kredit') !== '0';
+    const alle = vermoegenRows(), rows = mitKredit ? alle : alle.filter(r => !r.kredit), n = netto(rows), cur = ym(new Date());
     const hist = (state.vermoegenHistory || []).filter(h => h.monat < cur), prev = hist[hist.length - 1];
     const el = rows.filter(r => !istKind(r.inhaber)), ki = rows.filter(r => istKind(r.inhaber));
     const sum = (list, t) => list.filter(r => r.typ === t).reduce((s, r) => s + r.wert, 0);
-    const von = p => netto(ki.filter(r => r.inhaber === p));
+    const von = p => ki.filter(r => r.inhaber === p);
     const zeile = r => '<tr><td>' + esc(r.name) + '</td><td class="x-muted">' + esc(r.inhaber) + '</td><td class="x-muted">' + esc(r.typ) + '</td><td class="num">' + (r.typ === 'Schuld' ? '−' : '') + fmtEur(r.wert) + '</td><td class="x-muted">' + esc(r.stand || '') + '</td></tr>';
-    const gruppe = (titel, list) => list.length ? '<tr class="x-grp"><td colspan="3">' + titel + '</td><td class="num">' + fmtSignedEur(netto(list)) + '</td><td></td></tr>' + list.map(zeile).join('') : '';
+    const kopf = (titel, list, cls) => '<tr class="' + cls + '"><td colspan="3">' + titel + '</td><td class="num">' + fmtSignedEur(netto(list)) + '</td><td></td></tr>';
+    const gruppe = (titel, list) => list.length ? kopf(titel, list, 'x-grp') + list.map(zeile).join('') : '';
+    const kinder = ki.length ? kopf('Kinder', ki, 'x-grp') + ['Pippa', 'Lina'].map(p => von(p).length ? kopf(p, von(p), 'x-grp2') + von(p).map(zeile).join('') : '').join('') : '';
+    const schuld = sum(el, 'Schuld');
     return '<div class="x-card"><h3 class="x-h">Vermögen</h3><p class="x-sub">Zusammenfassung aus dem Tab Guthaben, jeweils mit dem letzten eingetragenen Stand und getrennt nach Eltern und Kindern. Die Hauskredite kommen aus der Kreditablösung.</p>' +
-      '<div class="x-grid" style="margin-bottom:0.9rem"><div class="x-kpi"><div class="x-eyebrow">Eltern netto</div><div class="v">' + eur0(netto(el)) + '</div><div class="d">Guthaben ' + eur0(netto(el) + sum(el, 'Schuld')) + ' · Schulden ' + eur0(sum(el, 'Schuld')) + '</div></div>' +
-      '<div class="x-kpi"><div class="x-eyebrow">Kinder</div><div class="v">' + eur0(netto(ki)) + '</div><div class="d">Pippa ' + eur0(von('Pippa')) + ' · Lina ' + eur0(von('Lina')) + '</div></div>' +
-      '<div class="x-kpi"><div class="x-eyebrow">Familie gesamt</div><div class="v">' + eur0(n) + '</div><div class="d">' + (prev ? (n - prev.netto >= 0 ? '+' : '−') + eur0(Math.abs(n - prev.netto)) + ' seit ' + mmY(prev.monat) : 'Verlauf wird ab jetzt monatlich festgehalten') + '</div></div></div>' +
+      '<label class="x-toggle"><input type="checkbox" data-x-vkredit="1"' + (mitKredit ? ' checked' : '') + '> Hauskredite einrechnen</label>' +
+      '<div class="x-grid" style="margin-bottom:0.9rem"><div class="x-kpi"><div class="x-eyebrow">' + (mitKredit ? 'Eltern netto' : 'Eltern ohne Hauskredite') + '</div><div class="v">' + eur0(netto(el)) + '</div><div class="d">Guthaben ' + eur0(netto(el) + schuld) + (schuld || mitKredit ? ' · Schulden ' + eur0(schuld) : '') + '</div></div>' +
+      '<div class="x-kpi"><div class="x-eyebrow">Kinder</div><div class="v">' + eur0(netto(ki)) + '</div><div class="d">Pippa ' + eur0(netto(von('Pippa'))) + ' · Lina ' + eur0(netto(von('Lina'))) + '</div></div>' +
+      '<div class="x-kpi"><div class="x-eyebrow">' + (mitKredit ? 'Familie gesamt' : 'Familie ohne Hauskredite') + '</div><div class="v">' + eur0(n) + '</div><div class="d">' + (!mitKredit ? 'Hauskredite ausgeblendet' : prev ? (n - prev.netto >= 0 ? '+' : '−') + eur0(Math.abs(n - prev.netto)) + ' seit ' + mmY(prev.monat) : 'Verlauf wird ab jetzt monatlich festgehalten') + '</div></div></div>' +
       '<div class="x-scroll"><table class="x-table"><thead><tr><th>Posten</th><th>Zuordnung</th><th>Art</th><th class="num">Wert</th><th>Stand</th></tr></thead><tbody>' +
-      gruppe('Eltern', el) + gruppe('Kinder', ki) + '</tbody></table></div>' +
+      gruppe('Eltern', el) + kinder + '</tbody></table></div>' +
       '<div style="margin-top:0.8rem"><button type="button" class="x-btn dark" data-x-go="guthaben">Stände im Tab Guthaben eintragen</button></div></div>';
   }
 
@@ -540,6 +547,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   });
   document.body.addEventListener('change', (e) => {
     const t = e.target;
+    if (t && t.dataset && t.dataset.xVkredit) { ls.set('cf-verm-kredit', t.checked ? '1' : '0'); t.blur(); renderCockpit(); return; }
     if (t && t.dataset && t.dataset.xKrate) {
       const id = t.dataset.xKrate, g = G(), v = numDe(t.value), n = v === null ? 0 : v;
       if (!(n >= 0)) { showToast('Bitte einen Betrag ab 0 eintragen'); return; }
