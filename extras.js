@@ -68,6 +68,8 @@
 .x-table tr.x-grp td { font-weight: 700; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); }
 .x-chip.kind { color: var(--gold); border-color: var(--gold); }
 .x-table tr.x-grp2 td { font-weight: 600; color: var(--gold); border-top: 1px solid var(--line-strong); }
+@media (min-width: 721px) { .tab-bar { gap: 0.15rem; } .tab-btn { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 0.8rem; } }
+.x-help p, .x-help li { font-size: 0.9rem; line-height: 1.55; } .x-help ol, .x-help ul { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; } .x-help li { margin-bottom: 0.35rem; } .x-help .x-btn { margin-left: 0.3rem; }
 .x-toggle { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; margin: 0 0 0.9rem; cursor: pointer; }
 .x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
 .x-inh.kind { color: var(--gold); border-color: var(--gold); }
@@ -118,6 +120,16 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const c = document.createElement('div');
     c.className = 'tab-content'; c.dataset.content = 'guthaben'; c.id = 'x-guthaben';
     tabsSec.insertBefore(c, tabsSec.querySelector('.tab-content'));
+  }
+  if (bar && tabsSec && !document.querySelector('.tab-btn[data-tab="hilfe"]')) {
+    if (typeof NAV_ICONS !== 'undefined') { NAV_ICONS.hilfe = '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="16.6" r="0.6"/>'; NAV_SHORT.hilfe = 'Anleitung'; }
+    const b = document.createElement('button');
+    b.className = 'tab-btn'; b.dataset.tab = 'hilfe';
+    b.innerHTML = (typeof navSvg === 'function' ? navSvg('hilfe') : '') + 'Anleitung';
+    bar.appendChild(b);
+    const c = document.createElement('div');
+    c.className = 'tab-content'; c.dataset.content = 'hilfe'; c.id = 'x-hilfe';
+    tabsSec.appendChild(c);
   }
   const up = document.createElement('section');
   up.className = 'container'; up.id = 'x-upcoming';
@@ -385,6 +397,34 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       '<div style="margin-top:0.8rem"><button type="button" class="x-btn dark" data-x-go="guthaben">Stände im Tab Guthaben eintragen</button></div></div>';
   }
 
+  // ───────── Tab „Anleitung“ ─────────
+  // Bei jeder Funktionsänderung mitpflegen: HILFE_STAND und die Texte unten.
+  const HILFE_STAND = '19.12.2026';
+  function renderHilfe() {
+    const el = $('x-hilfe'); if (!el) return;
+    const n = k => esc(window.kontoName(k)), tag = state.kredit && state.kredit.params && state.kredit.params.tag ? state.kredit.params.tag : 20;
+    const go = (tab, txt) => '<button type="button" class="x-btn" data-x-go="' + tab + '">' + txt + '</button>';
+    const card = (h, body) => '<div class="x-card x-help"><h3 class="x-h">' + h + '</h3>' + body + '</div>';
+    el.innerHTML =
+      card('So funktioniert die App', '<p>Hier steht, was bei uns wann zu tun ist und wo es eingetragen wird. Die App speichert jede Änderung von selbst in unserer gemeinsamen Datei in Google Drive. Oben rechts steht dann „gerade gesichert“.</p><p class="x-sub" style="margin:0">Stand der Anleitung: ' + HILFE_STAND + ' · App-Version ' + esc(typeof APP_VERSION === 'string' ? APP_VERSION : '') + '</p>') +
+      card('Einmal im Monat, ab dem ' + tag + '.', '<ol><li>Tab <b>Guthaben</b> öffnen. ' + go('guthaben', 'Zu Guthaben') + '</li><li>Unter „Monatsstand eintragen“ den aktuellen Wert jedes Kontos eintippen, so wie er in der jeweiligen Bank-App steht. Leere Felder behalten den letzten Wert.</li><li>' + n('cash') + ', ' + n('tr') + ' und ' + n('ing') + ' immer zusammen eintragen. Sie speisen die Kreditablösung.</li><li>„Stand speichern“ drücken. Der Überblick und die Kreditablösung rechnen sofort neu.</li></ol><p>Vertippt? Im Verlauf unten auf den Monat klicken, Wert korrigieren, noch einmal speichern.</p>') +
+      card('Wenn sich etwas ändert', '<ul><li><b>Gehalt, Kindergeld, neue Einnahme:</b> Tab Einnahmen, Zeile bearbeiten oder neu anlegen.</li><li><b>Neue oder geänderte Ausgabe, Sparplan, Rücklage:</b> Tab Ausgaben &amp; Sparen.</li><li><b>Abo abgeschlossen oder gekündigt:</b> Tab Abos, mit Verlängerungsdatum.</li><li><b>Sparplan eines Depots geändert:</b> Tab Guthaben, in der Konten-Tabelle die Sparrate in der Zeile ändern.</li><li><b>Neues Konto oder Depot:</b> Tab Guthaben, unter der Konten-Tabelle anlegen und zuordnen (Eltern, Martin, Maria, Pippa, Lina).</li><li><b>Einmalige größere Ein- oder Auszahlung geplant</b> (Bonus, Steuererstattung): Tab Kreditablösung, „Geplante Ein- und Auszahlungen“. Ist das Geld schon da, reicht der nächste Monatsstand.</li></ul>') +
+      card('Wenn Post von einer Versicherung kommt', '<ol><li>Brief scannen und in Google Drive in den Ordner „1_Scans“ legen.</li><li>Martin schreibt Claude „neuer Scan“. Claude benennt das Dokument, sortiert es in den Vertragsordner, trägt Änderungen im Tab Versicherungen ein und bereitet eine Mail an unseren Berater vor.</li><li>Der Name jeder Versicherung im Tab Versicherungen ist ein Link zum Ordner mit allen Unterlagen.</li></ol>') +
+      card('Einmal im Jahr', '<ul><li><b>Dezember:</b> Freistellungsaufträge fürs nächste Jahr prüfen (Tab Freistellungsaufträge) und bis 15.12. die Verlustbescheinigung bei den Banken im Blick haben.</li><li><b>Januar:</b> Jahresbeiträge und Standmitteilungen der Versicherungen kommen. Wie oben über „neuer Scan“.</li><li>Im Überblick zeigt der Jahreskalender, in welchen Monaten Jahres- und Quartalszahlungen anfallen.</li></ul>') +
+      card('Was ist wo', '<div class="x-scroll"><table class="x-table"><tbody>' + [
+        ['Überblick', 'Kennzahlen, Jahreskalender, Vermögen von Eltern und Kindern, Absicherung pro Person, Änderungsprotokoll. Der Schalter „Hauskredite einrechnen“ blendet die Kredite ein oder aus.'],
+        ['Guthaben', 'Monatsstände aller Konten und Depots, Sparraten, Zuordnung und Reihenfolge der Konten.'],
+        ['Einnahmen', 'Alles, was monatlich oder jährlich reinkommt.'],
+        ['Ausgaben & Sparen', 'Fixkosten, Lebenshaltung, Sparpläne und Rücklagen.'],
+        ['Versicherungen', 'Alle Verträge mit Beitrag, offenen Punkten und Link zu den Unterlagen. Beendete Verträge stehen unten eingeklappt.'],
+        ['Abos', 'Laufende Abos mit nächster Verlängerung.'],
+        ['Konto-Verteilung', 'Welcher Betrag monatlich auf welches Konto gehen muss.'],
+        ['Freistellungsaufträge', 'Verteilung des Sparerpauschbetrags auf die Banken.'],
+        ['Kreditablösung', 'Reicht das Ersparte, um die beiden Hauskredite zum Ende der Zinsbindung abzulösen? Mit Hochrechnung, Szenarien und Rendite der Depots.']
+      ].map(r => '<tr><td style="white-space:nowrap"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table></div>') +
+      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste oben auf der Seite zeigt, was in den nächsten 60 Tagen fällig ist. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Dort lässt sich die Leiste anpassen. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
+  }
+
   // ───────── Tab „Guthaben“ ─────────
   let gMonth = null, gKEdit = null;
   const numDe = v => {
@@ -505,7 +545,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   }
   function renderExtras() {
     if (state !== lastRef && !simBackup) { lastRef = state; lastSnap = snapshot(); }
-    try { renderUpcoming(); renderCockpit(); renderGuthaben(); renderSimbar(); } catch (err) { console.warn('extras render:', err); }
+    try { renderUpcoming(); renderCockpit(); renderGuthaben(); renderHilfe(); renderSimbar(); } catch (err) { console.warn('extras render:', err); }
   }
   const origRender = window.render;
   window.render = function () { const r = origRender.apply(this, arguments); renderExtras(); return r; };
