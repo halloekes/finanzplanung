@@ -13,6 +13,11 @@ const eur = v => Math.round(v).toLocaleString('de-DE') + ' €';
 const dec = v => (v === null || v === undefined || v === '') ? '' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const pct = r => (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + ' %';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Kontonamen kommen aus dem Tab Guthaben (window.kontoName) und lassen sich dort umbenennen.
+const KDEF = { cash: 'Trade Republic Cash', tr: 'Trade Republic Portfolio', ing: 'ING-Depot Kreditablösung' };
+const KNr = k => (typeof window.kontoName === 'function' && window.kontoName(k)) || KDEF[k];
+const KN = k => esc(KNr(k));
+const fLabel = f => f[1].replace(/^TR – /, () => (f[0] === 'trQuartal' ? KN('cash') : KN('tr')) + ' – ').replace(/^ING – /, () => KN('ing') + ' – ');
 const isYm = s => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s));
 function num(t) {
   let s = String(t === null || t === undefined ? '' : t).replace(/\s|€|%/g, '').replace(/−/g, '-');
@@ -232,7 +237,7 @@ function paramsForm(P) {
   P = P || {};
   return '<div class="kr-form">' + FIELDS.map(f => {
     const v = f[2] === 'month' ? (P[f[0]] || '') : dec(P[f[0]]);
-    return '<label class="kr-f">' + f[1] + '<input ' + (f[2] === 'month' ? 'type="month"' : 'type="text" inputmode="decimal"') + ' data-p="' + f[0] + '" value="' + esc(v) + '"></label>';
+    return '<label class="kr-f">' + fLabel(f) + '<input ' + (f[2] === 'month' ? 'type="month"' : 'type="text" inputmode="decimal"') + ' data-p="' + f[0] + '" value="' + esc(v) + '"></label>';
   }).join('') + '<button class="btn" type="button" data-kr="params">Einstellungen speichern</button></div>';
 }
 
@@ -326,7 +331,7 @@ function update() {
   const nextTxt = String(tag).padStart(2, '0') + '.' + String(nextM % 12 + 1).padStart(2, '0') + '.';
 
   $('kr-status').textContent = 'Stand ' + mmY(cur.last) + ' · Kredit klein bis ' + mmY(cur.eK) + ' · Kredit groß bis ' + mmY(cur.eG) + (ok ? ' · Stände aktuell, nächste Aktualisierung am ' + nextTxt : '');
-  $('kr-banner').innerHTML = ok ? '' : '<div class="kr-banner">Werte für ' + mmY(exp) + ' fehlen. Bitte unten TR Cash, TR Portfolio und ING eintragen, bis dahin rechnet der Tab mit der Hochrechnung.</div>';
+  $('kr-banner').innerHTML = ok ? '' : '<div class="kr-banner">Werte für ' + mmY(exp) + ' fehlen. Bitte im Tab Guthaben ' + KN('cash') + ', ' + KN('tr') + ' und ' + KN('ing') + ' eintragen, bis dahin rechnet der Tab mit der Hochrechnung.</div>';
 
   $('kr-kpis').innerHTML =
     '<div class="kr-card kr-kpi"><div class="kr-eyebrow">Zielerreichung</div><div class="kr-big">' + Math.round(cur.netNow / ziel * 100) + ' %</div><div class="kr-sub">Ziel aus dem Topf ' + eur(ziel) + (bK ? ' (nach Bausparer)' : (P.bausparerBetrag > 0 ? ' (ohne Bausparer)' : '')) + '</div></div>' +
@@ -344,13 +349,13 @@ function update() {
   const kursTxt = tj ? (tj.r >= 0 ? '+' : '−') + (Math.abs(tj.r) * 100).toFixed(1).replace('.', ',') + ' % p.a.' : '';
   if (tj) { let dmin = 1e9; SCEN.forEach((s, i) => { const x = Math.abs(s[1] / 100 - tj.r); if (x < dmin) { dmin = x; near = i; } }); }
   const sc = $('kr-scen-cur');
-  if (sc) sc.textContent = tj ? 'Hervorgehoben: „' + SCEN[near][0] + '“ liegt am nächsten an eurem bisherigen Kurs. Das ist ein Rückblick, keine Prognose: Die Depots haben seit ' + mmY(tj.first) + ' (' + tj.n + (tj.n === 1 ? ' Monat' : ' Monate') + ') umgerechnet ' + (tj.r >= 0 ? '+' : '−') + (Math.abs(tj.r) * 100).toFixed(1).replace('.', ',') + ' % pro Jahr gebracht.' + (tj.ingHist && !tj.trHist ? ' ING zählt über die ganze Sparplan-Laufzeit, TR erst ab ' + mmY(tj.b0) + ', weil Sparplanstart und Einzahlungen für TR in den Einstellungen fehlen.' : !tj.ingHist && !tj.trHist ? ' Gemessen ab dem ersten Stand im Tool, weil Sparplanstart und Einzahlungen in den Einstellungen fehlen.' : !tj.ingHist ? ' TR zählt über die ganze Sparplan-Laufzeit, ING erst ab ' + mmY(tj.b0) + '.' : '') + (tj.n < 12 ? ' Über so kurze Zeit schwankt dieser Wert stark.' : '') : 'Sobald zwei Stände eingetragen sind, wird hier das Szenario markiert, das eurem bisherigen Kurs am nächsten kommt.';
+  if (sc) sc.textContent = tj ? 'Hervorgehoben: „' + SCEN[near][0] + '“ liegt am nächsten an eurem bisherigen Kurs. Das ist ein Rückblick, keine Prognose: Die Depots haben seit ' + mmY(tj.first) + ' (' + tj.n + (tj.n === 1 ? ' Monat' : ' Monate') + ') umgerechnet ' + (tj.r >= 0 ? '+' : '−') + (Math.abs(tj.r) * 100).toFixed(1).replace('.', ',') + ' % pro Jahr gebracht.' + (tj.ingHist && !tj.trHist ? ' ' + KNr('ing') + ' zählt über die ganze Sparplan-Laufzeit, ' + KNr('tr') + ' erst ab ' + mmY(tj.b0) + ', weil Sparplanstart und Einzahlungen dafür in den Einstellungen fehlen.' : !tj.ingHist && !tj.trHist ? ' Gemessen ab dem ersten Stand im Tool, weil Sparplanstart und Einzahlungen in den Einstellungen fehlen.' : !tj.ingHist ? ' ' + KNr('tr') + ' zählt über die ganze Sparplan-Laufzeit, ' + KNr('ing') + ' erst ab ' + mmY(tj.b0) + '.' : '') + (tj.n < 12 ? ' Über so kurze Zeit schwankt dieser Wert stark.' : '') : 'Sobald zwei Stände eingetragen sind, wird hier das Szenario markiert, das eurem bisherigen Kurs am nächsten kommt.';
   $('kr-scen').innerHTML = '<table class="kr-table"><thead><tr><th>Szenario</th><th>Rendite</th><th>Netto ' + mmY(cur.eK) + '</th><th>Netto ' + mmY(cur.eG) + '</th><th>Überschuss</th><th>Ampel</th></tr></thead><tbody>' +
     SCEN.map((s, i) => { const x = sim(P, S, { r: s[1] / 100, extra: wi.extra, baus: on }), good = x.ueber >= 0;
       return '<tr' + (i === near ? ' class="kr-cur"' : '') + '><td><strong>' + s[0] + '</strong>' + (i === near ? ' <span class="kr-pill" style="background:var(--accent);color:#fff;margin-left:.4rem;white-space:nowrap">aktueller Kurs ' + kursTxt + '</span>' : '') + '</td><td class="kr-num">' + pct(s[1]) + '</td><td class="kr-num">' + eur(x.netK) + '</td><td class="kr-num">' + eur(x.netG) + '</td><td class="kr-num">' + (good ? '+' : '−') + eur(Math.abs(x.ueber)) + '</td><td><span class="kr-pill ' + (good ? 'ok">reicht' : 'bad">Lücke') + '</span></td></tr>'; }).join('') + '</tbody></table>';
 
   const frist = P.bausparerFrist || 0, hasB = P.bausparerBetrag > 0 && isYm(P.bausparerMonat), kb = hasB ? ymi(P.bausparerMonat) - frist : 0;
-  const todo = ['Am ' + tag + '. des Monats: TR Cash, TR Portfolio und ING eintragen.',
+  const todo = ['Am ' + tag + '. des Monats: ' + KN('cash') + ', ' + KN('tr') + ' und ' + KN('ing') + ' im Tab Guthaben eintragen.',
     'Kredit klein sichern, sobald Vermögen netto die aktuelle Restschuld erreicht (' + eur(cur.kNow) + '). Es fehlen noch ' + eur(Math.max(0, cur.kNow - cur.netNow)) + '.',
     'Dann parken: klein ' + eur(cur.endK - bK) + (bK ? ' nur mit Bausparer (ohne ihn ' + eur(cur.endK) + ')' : '') + ', danach groß ' + eur(cur.endG) + '.'];
   if (hasB) todo.push('Bausparer: Zuteilung und Bonuszins prüfen. Bei Einsatz bis ' + mmY(kb) + ' kündigen (noch ' + Math.max(0, kb - nowM) + ' Monate).');
@@ -361,14 +366,14 @@ function update() {
     '<div class="kr-card kr-todo" style="flex:2 1 400px;background:var(--bg-subtle)"><h3 class="kr-h">Was jetzt zu tun ist</h3>' + todo.map(t => '<div>' + t + '</div>').join('') + '</div>';
 
   const tp = trPerf(P, S), te = $('kr-tr'), tpc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
-  if (te && !tp) te.innerHTML = '<div class="kr-sub">Für die Rendite unten in den Einstellungen den TR-Sparplanstart und den bis zum ersten Stand in Wertpapiere eingezahlten Betrag eintragen.</div>';
+  if (te && !tp) te.innerHTML = '<div class="kr-sub">Für die Rendite unten in den Einstellungen den Sparplanstart für ' + KN('tr') + ' und den bis zum ersten Stand in Wertpapiere eingezahlten Betrag eintragen.</div>';
   if (te && tp) { const l = tp[tp.length - 1];
     te.innerHTML = '<div style="font-weight:700;margin-bottom:.6rem">Gesamtrendite ' + tpc(l.gesamt) + ' · Rendite p.a. ' + tpc(l.pa) + ' · eingezahlt ' + eur(l.paid) + ', Depotwert ' + eur(l.wert) + ' (Stand ' + mmY(l.m) + ')</div>' +
       '<div class="kr-scroll"><table class="kr-table"><thead><tr><th>Monat</th><th>Eingezahlt</th><th>Depotwert</th><th>Gewinn</th><th>Gesamtrendite</th><th>Rendite p.a.</th></tr></thead><tbody>' +
       perfBody('tr', tp) + '</tbody></table></div>' +
-      '<div class="kr-sub" style="margin-top:.6rem">Gleiche Rechnung wie beim ING-Depot, nur für das TR-Portfolio ohne Geldmarkt.</div>'; }
+      '<div class="kr-sub" style="margin-top:.6rem">Gleiche Rechnung wie bei ' + KN('ing') + ', nur für ' + KN('tr') + ' ohne Geldmarkt.</div>'; }
   const ip = ingPerf(P, S), ie = $('kr-ing'), pc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
-  if (ie && !ip) ie.innerHTML = '<div class="kr-sub">Für die Rendite in den Einstellungen den ING-Sparplanstart und den bis zum ersten Stand eingezahlten Betrag eintragen.</div>';
+  if (ie && !ip) ie.innerHTML = '<div class="kr-sub">Für die Rendite in den Einstellungen den Sparplanstart für ' + KN('ing') + ' und den bis zum ersten Stand eingezahlten Betrag eintragen.</div>';
   if (ie && ip) { const l = ip[ip.length - 1];
     ie.innerHTML = '<div style="font-weight:700;margin-bottom:.6rem">Gesamtrendite ' + pc(l.gesamt) + ' · Rendite p.a. ' + pc(l.pa) + ' · eingezahlt ' + eur(l.paid) + ', Depotwert ' + eur(l.wert) + ' (Stand ' + mmY(l.m) + ')</div>' +
       '<div class="kr-scroll"><table class="kr-table"><thead><tr><th>Monat</th><th>Eingezahlt</th><th>Depotwert</th><th>Gewinn</th><th>Gesamtrendite</th><th>Rendite p.a.</th></tr></thead><tbody>' +
@@ -479,15 +484,15 @@ function renderKredit() {
     '<div id="kr-wi" style="border-top:1px solid var(--line);padding-top:.7rem"></div><button class="btn btn-secondary" type="button" data-kr="reset">Zurück zum Plan</button></div></div>' +
     '<div class="kr-card"><h3 class="kr-h">Fünf Renditeszenarien</h3><div class="kr-scroll" id="kr-scen"></div><div class="kr-sub" style="margin-top:.6rem">Netto jeweils vor der Ablösung des im Monat fälligen Kredits, Steuerabschlag auf Kursgewinne abgezogen. Die Szenarien übernehmen Zusatz-Sparrate und Bausparer aus „Was wäre, wenn“.</div><div class="kr-sub" id="kr-scen-cur" style="margin-top:.4rem"></div></div>' +
     '<div class="kr-row" id="kr-cards"></div>' +
-    '<div class="kr-card"><h3 class="kr-h">Stände</h3>' + (document.querySelector('.tab-btn[data-tab="guthaben"]') ? '<p class="kr-sub">Neue Stände trägst du im Tab „Guthaben“ ein. Sie landen automatisch hier und in allen Rechnungen dieser Seite.</p><div><button class="btn" type="button" data-x-go="guthaben">Stände in Guthaben eintragen</button></div>' : standForm(iym(last + 1))) + '<div class="kr-scroll" style="margin-top:1rem"><table class="kr-table"><thead><tr><th>Monat</th><th>TR Cash</th><th>TR Portfolio</th><th>ING Depot</th><th>Summe</th><th>Depotkauf</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="kr-sub" style="margin-top:.5rem">Prozentwerte: Veränderung zum vorherigen Stand. Oben einschließlich Sparraten und Depotkäufen, darunter „Markt“ ohne sie, also die reine Kursentwicklung. Summe: Gesamtveränderung.</div></div>' +
-    '<div class="kr-card"><h3 class="kr-h">Geplante Ein- und Auszahlungen Trade Republic Tagesgeld</h3><div class="kr-form">' +
+    '<div class="kr-card"><h3 class="kr-h">Stände</h3>' + (document.querySelector('.tab-btn[data-tab="guthaben"]') ? '<p class="kr-sub">Neue Stände trägst du im Tab „Guthaben“ ein. Sie landen automatisch hier und in allen Rechnungen dieser Seite.</p><div><button class="btn" type="button" data-x-go="guthaben">Stände in Guthaben eintragen</button></div>' : standForm(iym(last + 1))) + '<div class="kr-scroll" style="margin-top:1rem"><table class="kr-table"><thead><tr><th>Monat</th><th>' + KN('cash') + '</th><th>' + KN('tr') + '</th><th>' + KN('ing') + '</th><th>Summe</th><th>Depotkauf</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="kr-sub" style="margin-top:.5rem">Prozentwerte: Veränderung zum vorherigen Stand. Oben einschließlich Sparraten und Depotkäufen, darunter „Markt“ ohne sie, also die reine Kursentwicklung. Summe: Gesamtveränderung.</div></div>' +
+    '<div class="kr-card"><h3 class="kr-h">Geplante Ein- und Auszahlungen ' + KN('cash') + '</h3><div class="kr-form">' +
     '<label class="kr-f">Monat<input type="month" id="kr-b-m" value="' + iym(last + 1) + '"></label>' +
     '<label class="kr-f">Betrag (€, Auszahlung mit Minus)<input type="text" inputmode="text" id="kr-b-v"></label>' +
     '<label class="kr-f" style="flex:2 1 260px">Notiz<input type="text" id="kr-b-n" maxlength="80" style="font-family:inherit"></label>' +
     '<button class="btn" type="button" data-kr="bw">Vormerken</button></div>' + bwTable(last) +
     '<div class="kr-sub" style="margin-top:.6rem">Einmalige Bewegungen neben den regelmäßigen Sparraten, zum Beispiel Bonus, Steuererstattung oder eine größere Ausgabe. Sie zählen in der Hochrechnung, bis für den Monat ein Stand eingetragen ist; danach steckt der Betrag im echten Cash-Wert. Passiert die Bewegung erst nach dem Eintragen des Monats, den Folgemonat wählen.</div></div>' +
-    '<div class="kr-card"><h3 class="kr-h">ING-Depot – Rendite seit Start</h3><div id="kr-ing"></div></div>' +
-    '<div class="kr-card"><h3 class="kr-h">TR-Portfolio – Rendite seit Start</h3><div id="kr-tr"></div></div>' +
+    '<div class="kr-card"><h3 class="kr-h">' + KN('ing') + ' – Rendite seit Start</h3><div id="kr-ing"></div></div>' +
+    '<div class="kr-card"><h3 class="kr-h">' + KN('tr') + ' – Rendite seit Start</h3><div id="kr-tr"></div></div>' +
     '<details class="kr-card"><summary>Tilgungsplan</summary>' + planTable(P, S) + '</details>' +
     '<details class="kr-card"><summary>Regel fürs Sichern</summary><div id="kr-rules"></div></details>' +
     '<details class="kr-card"><summary>Einstellungen</summary>' + paramsForm(P) + '</details></div>';
