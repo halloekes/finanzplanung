@@ -86,6 +86,35 @@ function glide(P, R0, on) {
   return { gK: gK, gG: gG, mK: nK / v, mG: nG / v };
 }
 
+// Rendite-Tabellen kompakt halten: das laufende Quartal monatsweise, abgeschlossene Quartale und
+// Jahre als eine aufklappbare Zeile mit dem Stand am Ende des Zeitraums.
+const perfOpen = {};
+function perfBody(key, list) {
+  if (!list.length) return '';
+  const pc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
+  const cells = x => '<td class="kr-num">' + eur(x.paid) + '</td><td class="kr-num">' + eur(x.wert) + '</td><td class="kr-num">' + (x.wert >= x.paid ? '+' : '−') + eur(Math.abs(x.wert - x.paid)) + '</td><td class="kr-num">' + pc(x.gesamt) + '</td><td class="kr-num">' + pc(x.pa) + '</td>';
+  const mon = (x, lvl) => '<tr' + (lvl ? ' class="kr-sub' + lvl + '"' : '') + '><td>' + mmY(x.m) + '</td>' + cells(x) + '</tr>';
+  const grp = (id, label, xs, lvl) => { const open = !!perfOpen[key + ':' + id], l = xs[xs.length - 1];
+    return '<tr class="kr-grp' + (lvl ? ' kr-sub' + lvl : '') + '" data-kr="perf" data-g="' + key + ':' + id + '" title="' + (open ? 'Einklappen' : 'Aufklappen') + '"><td><span class="kr-chev">' + (open ? '▾' : '▸') + '</span>' + label + '</td>' + cells(l) + '</tr>'; };
+  const last = list[list.length - 1], cy = Math.floor(last.m / 12), cq = Math.floor(last.m % 12 / 3);
+  const years = {};
+  list.forEach(x => { const y = Math.floor(x.m / 12), q = Math.floor(x.m % 12 / 3); ((years[y] = years[y] || {})[q] = years[y][q] || []).push(x); });
+  let html = '';
+  Object.keys(years).map(Number).sort((a, b) => b - a).forEach(y => {
+    const qs = Object.keys(years[y]).map(Number).sort((a, b) => b - a);
+    const quarter = (q, lvl) => { const xs = years[y][q]; let h = grp(y + 'Q' + (q + 1), 'Q' + (q + 1) + ' ' + y, xs, lvl);
+      if (perfOpen[key + ':' + y + 'Q' + (q + 1)]) h += xs.slice().reverse().map(x => mon(x, lvl + 1)).join(''); return h; };
+    if (y === cy) {
+      qs.forEach(q => { html += q === cq ? years[y][q].slice().reverse().map(x => mon(x, 0)).join('') : quarter(q, 0); });
+    } else {
+      const all = qs.slice().reverse().reduce((a, q) => a.concat(years[y][q]), []);
+      html += grp(String(y), 'Jahr ' + y, all, 0);
+      if (perfOpen[key + ':' + y]) qs.forEach(q => { html += quarter(q, 1); });
+    }
+  });
+  return html;
+}
+
 // Dieselbe Rechnung wie ingPerf, für das TR-Portfolio
 function trPerf(P, S) {
   if (!isYm(P.trStart) || !(P.trEingezahlt > 0)) return null;
@@ -152,6 +181,12 @@ const CSS = `
 .kr-table th{text-align:right;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);padding:.4rem .5rem;border-bottom:1px solid var(--line-strong)}
 .kr-table th:first-child,.kr-table td:first-child{text-align:left}
 .kr-table td{text-align:right;padding:.5rem;border-bottom:1px solid var(--line)}
+.kr-table tr.kr-grp td{cursor:pointer;font-weight:600;background:var(--bg-subtle)}
+.kr-table tr.kr-grp:hover td{color:var(--accent)}
+.kr-chev{display:inline-block;width:1.1em}
+.kr-table tr.kr-sub1 td:first-child{padding-left:1.5rem}
+.kr-table tr.kr-sub2 td:first-child{padding-left:2.6rem}
+.kr-table tr.kr-sub1 td,.kr-table tr.kr-sub2 td{font-size:.84rem}
 .kr-table tr.kr-cur td{background:var(--accent-soft)}
 .kr-table tr.kr-cur td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .kr-d{display:inline-block;min-width:3.9rem;margin-left:.4rem;font-size:.78rem;font-weight:600;text-align:right}
@@ -330,15 +365,15 @@ function update() {
   if (te && tp) { const l = tp[tp.length - 1];
     te.innerHTML = '<div style="font-weight:700;margin-bottom:.6rem">Gesamtrendite ' + tpc(l.gesamt) + ' · Rendite p.a. ' + tpc(l.pa) + ' · eingezahlt ' + eur(l.paid) + ', Depotwert ' + eur(l.wert) + ' (Stand ' + mmY(l.m) + ')</div>' +
       '<div class="kr-scroll"><table class="kr-table"><thead><tr><th>Monat</th><th>Eingezahlt</th><th>Depotwert</th><th>Gewinn</th><th>Gesamtrendite</th><th>Rendite p.a.</th></tr></thead><tbody>' +
-      tp.slice(-12).reverse().map(x => '<tr><td>' + mmY(x.m) + '</td><td class="kr-num">' + eur(x.paid) + '</td><td class="kr-num">' + eur(x.wert) + '</td><td class="kr-num">' + (x.wert >= x.paid ? '+' : '−') + eur(Math.abs(x.wert - x.paid)) + '</td><td class="kr-num">' + tpc(x.gesamt) + '</td><td class="kr-num">' + tpc(x.pa) + '</td></tr>').join('') + '</tbody></table></div>' +
+      perfBody('tr', tp) + '</tbody></table></div>' +
       '<div class="kr-sub" style="margin-top:.6rem">Gleiche Rechnung wie beim ING-Depot, nur für das TR-Portfolio ohne Geldmarkt.</div>'; }
   const ip = ingPerf(P, S), ie = $('kr-ing'), pc = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
   if (ie && !ip) ie.innerHTML = '<div class="kr-sub">Für die Rendite in den Einstellungen den ING-Sparplanstart und den bis zum ersten Stand eingezahlten Betrag eintragen.</div>';
   if (ie && ip) { const l = ip[ip.length - 1];
     ie.innerHTML = '<div style="font-weight:700;margin-bottom:.6rem">Gesamtrendite ' + pc(l.gesamt) + ' · Rendite p.a. ' + pc(l.pa) + ' · eingezahlt ' + eur(l.paid) + ', Depotwert ' + eur(l.wert) + ' (Stand ' + mmY(l.m) + ')</div>' +
       '<div class="kr-scroll"><table class="kr-table"><thead><tr><th>Monat</th><th>Eingezahlt</th><th>Depotwert</th><th>Gewinn</th><th>Gesamtrendite</th><th>Rendite p.a.</th></tr></thead><tbody>' +
-      ip.slice(-12).reverse().map(x => '<tr><td>' + mmY(x.m) + '</td><td class="kr-num">' + eur(x.paid) + '</td><td class="kr-num">' + eur(x.wert) + '</td><td class="kr-num">' + (x.wert >= x.paid ? '+' : '−') + eur(Math.abs(x.wert - x.paid)) + '</td><td class="kr-num">' + pc(x.gesamt) + '</td><td class="kr-num">' + pc(x.pa) + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<div class="kr-sub" style="margin-top:.6rem">Rendite p.a. berücksichtigt, wann jede Sparrate eingezahlt wurde: der Zinssatz, den ein Sparkonto mit denselben Einzahlungen gebraucht hätte, um auf den Depotwert zu kommen. Gesamtrendite = Depotwert ÷ Einzahlungen − 1. Gerechnet mit gleichmäßigen Monatsraten ab Sparplanstart; Umschichtungen im Depot zählen nicht als Einzahlung.</div>'; }
+      perfBody('ing', ip) + '</tbody></table></div>' +
+      '<div class="kr-sub" style="margin-top:.6rem">Rendite p.a. berücksichtigt, wann jede Sparrate eingezahlt wurde: der Zinssatz, den ein Sparkonto mit denselben Einzahlungen gebraucht hätte, um auf den Depotwert zu kommen. Gesamtrendite = Depotwert ÷ Einzahlungen − 1. Gerechnet mit gleichmäßigen Monatsraten ab Sparplanstart; Umschichtungen im Depot zählen nicht als Einzahlung. Abgeschlossene Quartale und Jahre stehen als eine Zeile mit dem Stand am Ende des Zeitraums und lassen sich aufklappen.</div>'; }
 
   $('kr-rules').innerHTML = ['<strong>Sichern, sobald gedeckt – spätestens ' + (P.vorlauf || 24) + ' Monate vor Stichtag.</strong>',
     '1 · Trigger: Ihr könntet den Kredit heute ablösen (Vermögen netto ≥ aktuelle Restschuld). Aktion: Restschuld zum Stichtag aus Aktien in Cash oder Geldmarkt drehen. Cash ' + dec(P.cashZins || 0) + ' % gegen Kredit ' + dec(P.kleinZins) + ' %: Gesichertes Geld verdient mehr, als der Kredit kostet.',
@@ -527,6 +562,7 @@ function init() {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-kr]'); if (!b) return;
     const a = b.dataset.kr;
+    if (a === 'perf') { perfOpen[b.dataset.g] = !perfOpen[b.dataset.g]; update(); return; }
     if (a === 'reset') { wi = { r: 0, extra: 0, baus: null }; renderKredit(); }
     else if (a === 'params') saveParams(root);
     else if (a === 'stand') saveStand(root);
