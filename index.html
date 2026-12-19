@@ -612,25 +612,58 @@ header {
 .data-table tbody tr.inactive {
   opacity: 0.4;
 }
-.data-table .row-note {
-  font-size: 0.75rem;
-  color: var(--ink-soft);
-  margin-top: 0.15rem;
+.data-table .note-i {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.4rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--ink-muted);
+  background: var(--bg-elevated);
   cursor: pointer;
-  white-space: normal;
-  max-width: 30rem;
+  user-select: none;
 }
-.data-table .row-note.open {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  overflow: visible;
+.data-table .note-i:hover, .data-table .note-i.open { color: var(--ink); border-color: var(--ink-muted); }
+#note-pop {
+  position: fixed;
+  z-index: 50;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 0.7rem 0.85rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.16);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+#note-pop[hidden] { display: none; }
+/* Bezeichnung bleibt beim horizontalen Scrollen stehen */
+.tab-content:not([data-content="versicherungen"]) .data-table thead th:nth-child(2),
+.tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
+.tab-content[data-content="versicherungen"] .data-table thead th:nth-child(3),
+.tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding-right: 1.9rem;
+  box-shadow: 1px 0 0 var(--line);
+}
+.tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
+.tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) {
+  background: var(--bg-elevated);
 }
 .data-table tbody tr.inactive.in-section {
   opacity: 0.65;
@@ -1074,7 +1107,19 @@ footer {
   }
   .data-table thead th, .data-table tbody td { padding: 0.5rem 0.6rem; white-space: nowrap; }
   .data-table td:nth-child(2) { white-space: normal; min-width: 180px; } /* Bezeichnung darf wrappen */
-  .data-table .row-note { max-width: 15rem; } /* Kommentar bricht um statt die Tabelle zu verbreitern */
+  /* feste Bezeichnungsspalte: schmal halten, Text darf umbrechen */
+  .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
+  .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) { white-space: normal; min-width: 0; }
+  .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2) > div,
+  .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) > div { max-width: 10.5rem; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+  .tab-content[data-content="versicherungen"] .data-table td:nth-child(2) { min-width: 0; white-space: nowrap; }
+  .data-table thead th:nth-child(1), .data-table tbody td:nth-child(1) { width: 2.4rem; min-width: 2.4rem; max-width: 2.4rem; box-sizing: border-box; }
+  .tab-content:not([data-content="versicherungen"]) .data-table thead th:nth-child(2),
+  .tab-content:not([data-content="versicherungen"]) .data-table tbody td:nth-child(2),
+  .tab-content[data-content="versicherungen"] .data-table thead th:nth-child(3),
+  .tab-content[data-content="versicherungen"] .data-table tbody td:nth-child(3) { left: 2.4rem; }
+  .tab-content:not([data-content="versicherungen"]) .data-table thead .filter-row th:nth-child(2) input,
+  .tab-content[data-content="versicherungen"] .data-table thead .filter-row th:nth-child(3) input { width: 8.5rem; min-width: 0; }
   .data-table .col-num { text-align: right; }
 
   /* Sticky first columns (Aktiv + Bezeichnung) beim horizontalen Scroll */
@@ -2182,7 +2227,7 @@ function renderPositionen() {
       <td class="col-checkbox"><span class="checkbox ${p.aktiv ? 'checked' : ''}" data-toggle="positionen" data-id="${p.id}"></span></td>
       <td>
         <div>${escapeHtml(p.bezeichnung)}</div>
-        ${p.kommentar ? `<div class="row-note" data-note-toggle="1" title="Tippen zum Auf- und Zuklappen">${escapeHtml(p.kommentar)}</div>` : ''}
+        ${p.kommentar ? `<span class="note-i" data-note="${escapeHtml(p.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
       </td>
       <td><span class="cat-badge cat-${p.kategorie}">${p.kategorie}</span></td>
       <td style="font-size: 0.85rem; color: var(--ink-muted);">${p.zielkonto ? escapeHtml(p.zielkonto) : '<span style="color: var(--ink-soft); font-style: italic;">— extern —</span>'}</td>
@@ -2219,7 +2264,7 @@ function renderVersicherungen() {
       <td>
         <div>${/^https:\/\//.test(v.unterlagen || '') ? `<a href="${escapeHtml(v.unterlagen)}" target="_blank" rel="noopener" title="Unterlagen im Drive öffnen" style="color: var(--accent); text-decoration: underline; text-underline-offset: 2px;">${escapeHtml(v.bezeichnung)}</a>` : escapeHtml(v.bezeichnung)}</div>
         ${v.vertragsnummer ? `<div class="mono" style="font-size: 0.7rem; color: var(--ink-soft); margin-top: 0.15rem;">${escapeHtml(v.vertragsnummer)}</div>` : ''}
-        ${v.kommentar ? `<div class="row-note" data-note-toggle="1" title="Tippen zum Auf- und Zuklappen">${escapeHtml(v.kommentar)}</div>` : ''}
+        ${v.kommentar ? `<span class="note-i" data-note="${escapeHtml(v.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
       </td>
       <td style="font-size: 0.8rem; color: var(--ink-muted);">${escapeHtml(v.vn)} → ${escapeHtml(v.vp || '—')}</td>
       <td>${v.kapitalbildend ? '<span class="kapb-badge">kapitalbildend</span>' : '<span style="color: var(--ink-muted); font-size: 0.8rem;">Schutz</span>'}</td>
@@ -2293,7 +2338,7 @@ function renderAbos() {
       <td class="col-checkbox"><span class="checkbox ${a.aktiv ? 'checked' : ''}" data-toggle="abos" data-id="${a.id}"></span></td>
       <td>
         <div>${escapeHtml(a.bezeichnung)}</div>
-        ${a.kommentar ? `<div class="row-note" data-note-toggle="1" title="Tippen zum Auf- und Zuklappen">${escapeHtml(a.kommentar)}</div>` : ''}
+        ${a.kommentar ? `<span class="note-i" data-note="${escapeHtml(a.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
       </td>
       <td style="font-size: 0.85rem; color: var(--ink-muted);">${a.zahlweg ? escapeHtml(a.zahlweg) : dash}</td>
       <td style="font-size: 0.85rem; color: var(--ink-muted);">
@@ -2656,20 +2701,49 @@ confirmYes.addEventListener('click', () => {
 });
 
 // ─────────────  EVENT DELEGATION  ─────────────
+// Kommentar-Popover zum i-Symbol in den Tabellen
+function hideNotePop() {
+  const pop = document.getElementById('note-pop');
+  if (pop) pop.hidden = true;
+  document.querySelectorAll('.note-i.open').forEach(n => n.classList.remove('open'));
+}
+function showNotePop(icon) {
+  let pop = document.getElementById('note-pop');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'note-pop';
+    document.body.appendChild(pop);
+  }
+  pop.textContent = icon.dataset.note || '';
+  pop.hidden = false;
+  icon.classList.add('open');
+  const r = icon.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+window.addEventListener('scroll', hideNotePop, true);
+window.addEventListener('resize', hideNotePop);
+
 document.body.addEventListener('click', (e) => {
   const t = e.target;
+
+  if (t.classList && t.classList.contains('note-i')) {
+    const wasOpen = t.classList.contains('open');
+    hideNotePop();
+    if (!wasOpen) showNotePop(t);
+    return;
+  }
+  if (!(t.closest && t.closest('#note-pop'))) hideNotePop();
 
   // Tab switching
   if (t.classList.contains('tab-btn')) {
     activeTab = t.dataset.tab;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
     document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.dataset.content === activeTab));
-    return;
-  }
-
-  // Langen Kommentar in einer Tabellenzeile auf- und zuklappen
-  if (t.dataset && t.dataset.noteToggle) {
-    t.classList.toggle('open');
     return;
   }
 
