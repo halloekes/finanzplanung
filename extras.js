@@ -118,8 +118,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   }
   function kpis() {
     const c = compute();
-    const sparen = c.sumByCat.Sparen + c.sumByCat.Kredit + c.sumByCat.Rücklage + c.versSparen;
-    const fix = c.sumA - sparen - c.sumByCat.Lebenshaltung;
+    const sparen = c.sumByCat.Sparen + c.versSparen;
+    const fix = c.sumA - sparen - c.sumByCat.Lebenshaltung - c.sumByCat.Rücklage;
     return { c, sparen, fix, sparquote: c.sumE > 0 ? sparen / c.sumE : 0, fixquote: c.sumE > 0 ? fix / c.sumE : 0 };
   }
   function autoVermoegen() {
@@ -206,7 +206,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
         if (d >= t0 && d <= lim) items.push({ d, chip: 'Kredit', text: 'Sicherungsfrist ' + x[1] + ' beginnt (Zinsbindung endet ' + mmY(e) + ')', tab: 'kredit' });
       });
     }
-    (state.freistellungen || []).forEach(f => { const frei = (Number(f.betrag) || 0) - (Number(f.verbraucht) || 0); if (Number(f.betrag) > 0 && frei <= 0) items.push({ d: '', chip: 'FSA', text: 'Freistellungsauftrag ' + (f.institut || '') + ' ist ausgeschöpft', tab: 'freistellungen', always: true }); });
+    (state.freistellungen || []).forEach(f => { const frei = (Number(f.betrag) || 0) - (Number(f.verbraucht) || 0); if (Number(f.betrag) > 0 && frei <= 0) items.push({ d: '', chip: 'FSA', text: 'Freistellungsauftrag ' + (f.bezeichnung || '') + ' ist ausgeschöpft', tab: 'freistellungen', always: true }); });
     return items.filter(i => i.always || (i.d && i.d <= lim)).sort((a, b) => (a.d || '9999') < (b.d || '9999') ? -1 : 1).map(i => Object.assign(i, { late: i.d && i.d < t0 }));
   }
   function renderUpcoming() {
@@ -256,8 +256,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     return '<div class="x-grid" style="margin-bottom:1.1rem">' +
       card('Sparquote', pct(k.sparquote), eur0(k.sparen) + ' von ' + eur0(k.c.sumE) + d(k.sparquote, pq.s, true)) +
       card('Fixkostenquote', pct(k.fixquote), eur0(k.fix) + ' fest gebunden' + d(k.fixquote, pq.f, false)) +
-      card('Saldo am Monatsende', fmtSigned(k.c.saldo) + ' €', 'Lebenshaltung ' + eur0(k.c.sumByCat.Lebenshaltung)) + '</div>' +
-      '<p class="x-sub">Sparquote: Sparen, Tilgung, Rücklagen und kapitalbildende Versicherungen. Fixkosten: alle übrigen Ausgaben außer der Lebenshaltung.</p>';
+      card('Saldo am Monatsende', fmtSigned(k.c.saldo) + ' €', 'Lebenshaltung ' + eur0(k.c.sumByCat.Lebenshaltung) + ' · Rücklagen ' + eur0(k.c.sumByCat.Rücklage)) + '</div>' +
+      '<p class="x-sub">Sparquote: Kategorie Sparen und kapitalbildende Versicherungen. Fixkosten: Wohnen, Mobilität, Kinder, Sonstiges, Abos, Schutzversicherungen und Kreditraten. Lebenshaltung und Rücklagen zählen in keine der beiden Quoten.</p>';
   }
 
   // ───────── 5. Absicherung pro Person ─────────
@@ -265,7 +265,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   const NOPERSON = /^(Auto|Alle|Familie|Haus|Kfz|Und|Wandelbots|Gmbh)$/i;
   function renderCover() {
     const act = (state.versicherungen || []).filter(v => v.aktiv), set = [];
-    act.forEach(v => String(v.vp || '').split(/[^A-Za-zÄÖÜäöüß]+/).forEach(n => { if (/^[A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !NOPERSON.test(n) && !set.includes(n)) set.push(n); }));
+    act.filter(v => COVER.some(c => c[1].test(v.bezeichnung || ''))).forEach(v => String(v.vp || '').split(/[^A-Za-zÄÖÜäöüß]+/).forEach(n => { if (/^[A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !NOPERSON.test(n) && !set.includes(n)) set.push(n); }));
     if (!set.length) return '';
     const covers = (v, p) => /\balle\b|familie/i.test(v.vp || '') || new RegExp('(^|[^A-Za-zÄÖÜäöüß])' + p + '([^A-Za-zÄÖÜäöüß]|$)').test(v.vp || '');
     const rows = set.map(p => '<tr><td><strong>' + esc(p) + '</strong></td>' + COVER.map(c => {
