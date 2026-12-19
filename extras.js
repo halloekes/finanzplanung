@@ -21,6 +21,9 @@
   // ───────── Styles ─────────
   const css = `
 #x-upcoming { margin-top: 1.5rem; }
+/* Am Handy steht „Was steht an“ nicht über allen Tabs, sondern oben im Überblick. */
+@media (max-width: 720px) { #x-upcoming { display: none; } }
+@media (min-width: 721px) { .x-mobonly { display: none; } }
 .x-card { background: var(--bg-elevated); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; margin-bottom: 1.1rem; }
 .x-h { font-family: 'Fraunces', Georgia, serif; font-size: 1.15rem; font-weight: 600; margin: 0 0 0.2rem; }
 .x-sub { font-size: 0.78rem; color: var(--ink-soft); margin: 0 0 0.8rem; }
@@ -432,7 +435,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
         ['Freistellungsaufträge', 'Verteilung des Sparerpauschbetrags auf die Banken.'],
         ['Kreditablösung', 'Reicht das Ersparte, um die beiden Hauskredite zum Ende der Zinsbindung abzulösen? Mit Hochrechnung, Szenarien und Rendite der Depots.']
       ].map(r => '<tr><td style="white-space:nowrap"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table></div>') +
-      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste oben auf der Seite zeigt, was in den nächsten 60 Tagen fällig ist. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Über „Leiste anpassen“ lassen sich die Einträge mit dem Finger an eine andere Stelle ziehen; die Konten im Tab Guthaben über den Griff links in der Zeile. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
+      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste zeigt, was in den nächsten 60 Tagen fällig ist. Am Laptop steht sie oben auf der Seite, am Handy im Überblick. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Über „Leiste anpassen“ lassen sich die Einträge mit dem Finger an eine andere Stelle ziehen; die Konten im Tab Guthaben über den Griff links in der Zeile. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
   }
 
   // ───────── Tab „Guthaben“ ─────────
@@ -593,7 +596,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   // ───────── Rendern ─────────
   function renderCockpit() {
     const el = $('x-cockpit'); if (!el) return;
-    el.innerHTML = renderKpis() + renderCalendar() + renderVermoegen() + renderCover() + renderLog() + renderModes();
+    el.innerHTML = '<div class="x-mobonly">' + up.innerHTML.replace('style="margin-bottom:0"', '') + '</div>' + renderKpis() + renderCalendar() + renderVermoegen() + renderCover() + renderLog() + renderModes();
   }
   function renderExtras() {
     if (state !== lastRef && !simBackup) { lastRef = state; lastSnap = snapshot(); }
