@@ -277,7 +277,11 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   }
 
   // ───────── 7. Vermögen ─────────
+  let vEdit = null;
   function renderVermoegen() {
+    const ed = vEdit ? (state.vermoegen || []).find(v => v.id === vEdit) : null;
+    if (!ed) vEdit = null;
+    const sel = t => '<option' + (ed && ed.typ === t ? ' selected' : '') + '>' + t + '</option>';
     const rows = vermoegenRows(), n = netto(rows), cur = ym(new Date());
     const hist = (state.vermoegenHistory || []).filter(h => h.monat < cur), prev = hist[hist.length - 1];
     const sum = t => rows.filter(r => r.typ === t).reduce((s, r) => s + r.wert, 0);
@@ -286,8 +290,9 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       '<div class="x-kpi"><div class="x-eyebrow">Guthaben</div><div class="v">' + eur0(n + sum('Schuld')) + '</div><div class="d">Depots ' + eur0(sum('Depot')) + ' · Cash ' + eur0(sum('Cash')) + '</div></div>' +
       '<div class="x-kpi"><div class="x-eyebrow">Schulden</div><div class="v">' + eur0(sum('Schuld')) + '</div><div class="d">&nbsp;</div></div></div>' +
       '<div class="x-scroll"><table class="x-table"><thead><tr><th>Posten</th><th>Art</th><th class="num">Wert</th><th>Stand</th><th></th></tr></thead><tbody>' +
-      rows.map(r => '<tr><td>' + esc(r.name) + '</td><td class="x-muted">' + esc(r.typ) + '</td><td class="num">' + (r.typ === 'Schuld' ? '−' : '') + fmtEur(r.wert) + '</td><td class="x-muted">' + esc(r.stand || '') + '</td><td>' + (r.id ? '<button type="button" class="x-del x-edit" data-x-vdel="' + esc(r.id) + '" title="Löschen">✕</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<form class="x-form x-edit" id="x-vform"><input name="name" placeholder="Posten, z.B. Scalable grow grow grow" required><select name="typ"><option>Depot</option><option>Cash</option><option>Police</option><option>Immobilie</option><option>Sonstiges</option><option>Schuld</option></select><input name="wert" type="number" step="0.01" placeholder="Wert in €" required><input name="stand" type="date"><button class="x-btn dark" type="submit">Hinzufügen</button></form></div>';
+      rows.map(r => '<tr><td>' + esc(r.name) + '</td><td class="x-muted">' + esc(r.typ) + '</td><td class="num">' + (r.typ === 'Schuld' ? '−' : '') + fmtEur(r.wert) + '</td><td class="x-muted">' + esc(r.stand || '') + '</td><td>' + (r.id ? '<button type="button" class="x-del x-edit" data-x-vedit="' + esc(r.id) + '" title="Bearbeiten">✎</button><button type="button" class="x-del x-edit" data-x-vdel="' + esc(r.id) + '" title="Löschen">✕</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<form class="x-form x-edit" id="x-vform"><input name="name" placeholder="Posten, z.B. Scalable grow grow grow" required value="' + (ed ? esc(ed.name) : '') + '"><select name="typ">' + ['Depot', 'Cash', 'Police', 'Immobilie', 'Sonstiges', 'Schuld'].map(sel).join('') + '</select><input name="wert" type="number" step="0.01" placeholder="Wert in €" required value="' + (ed ? esc(ed.wert) : '') + '"><input name="stand" type="date" value="' + (ed ? ymd(new Date()) : '') + '"><button class="x-btn dark" type="submit">' + (ed ? 'Speichern' : 'Hinzufügen') + '</button>' + (ed ? '<button class="x-btn" type="button" data-x-vcancel="1">Abbrechen</button>' : '') + '</form>' +
+      (ed ? '<p class="x-sub" style="margin:0.5rem 0 0">Du bearbeitest „' + esc(ed.name) + '“. Das Datum steht auf heute, weil du vermutlich einen neuen Stand einträgst.</p>' : '') + '</div>';
   }
 
   // ───────── 6. Änderungsprotokoll ─────────
@@ -354,7 +359,18 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (t.dataset && t.dataset.xSim) { setSim(t.dataset.xSim === '1'); return; }
     if (t.dataset && t.dataset.xRo) { if (simBackup) setSim(false); readOnly = true; ls.set('cf-readonly', '1'); render(); return; }
     if (t === ropill) { readOnly = false; ls.set('cf-readonly', '0'); render(); return; }
+    if (t.dataset && t.dataset.xVedit) {
+      vEdit = t.dataset.xVedit;
+      if (document.activeElement) document.activeElement.blur();
+      renderCockpit();
+      const w = document.querySelector('#x-vform [name="wert"]');
+      if (w) { w.focus(); w.select(); }
+      return;
+    }
+    if (t.dataset && t.dataset.xVcancel) { vEdit = null; if (document.activeElement) document.activeElement.blur(); renderCockpit(); return; }
     if (t.dataset && t.dataset.xVdel) {
+      if (vEdit === t.dataset.xVdel) vEdit = null;
+      if (document.activeElement) document.activeElement.blur();
       pushHistory();
       state.vermoegen = (state.vermoegen || []).filter(v => v.id !== t.dataset.xVdel);
       saveState(); render();
@@ -367,7 +383,10 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (!name || !(wert >= 0)) return;
     pushHistory();
     if (!Array.isArray(state.vermoegen)) state.vermoegen = [];
-    state.vermoegen.push({ id: 'vm_' + Date.now().toString(36), name, typ: el.namedItem('typ').value, wert, stand: el.namedItem('stand').value || ymd(new Date()) });
+    const neu = { name, typ: el.namedItem('typ').value, wert, stand: el.namedItem('stand').value || ymd(new Date()) };
+    const alt = vEdit ? state.vermoegen.find(v => v.id === vEdit) : null;
+    if (alt) Object.assign(alt, neu); else state.vermoegen.push(Object.assign({ id: 'vm_' + Date.now().toString(36) }, neu));
+    vEdit = null;
     if (document.activeElement) document.activeElement.blur();
     saveState(); render();
   });
