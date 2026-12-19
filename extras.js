@@ -65,6 +65,12 @@
 .x-table tr.x-click { cursor: pointer; } .x-table tr.x-click:hover td { background: var(--bg-subtle); }
 .x-table tr.x-sel td { background: var(--accent-soft); }
 .x-table td.x-carry { color: var(--ink-soft); }
+.x-pct { display: block; font-size: 0.66rem; color: var(--ink-muted); white-space: nowrap; }
+.x-vl th:first-child, .x-vl td:first-child { position: sticky; left: 0; background: var(--bg-elevated); white-space: nowrap; z-index: 1; }
+.x-vl tr.x-qrow td { font-weight: 600; background: var(--bg-subtle); }
+.x-vl tr.x-sel td:first-child { background: var(--accent-soft); }
+.x-vl tr.x-sub1 td:first-child { padding-left: 1.4rem; } .x-vl tr.x-sub2 td:first-child { padding-left: 2.3rem; }
+.x-vl .x-chev { display: inline-block; width: 1.1em; }
 .x-table tr.x-grp td { font-weight: 700; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); }
 .x-chip.kind { color: var(--gold); border-color: var(--gold); }
 .x-table tr.x-grp2 td { font-weight: 600; color: var(--gold); border-top: 1px solid var(--line-strong); }
@@ -435,23 +441,68 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const n = Number(t); return isFinite(n) ? n : NaN;
   };
   const inDe = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+  // Kennzahlen oben im Guthaben-Tab: gesamt, Eltern, je Kind; Hauskredite zuschaltbar (gleiche Einstellung wie im Überblick).
+  function gKpis(ks, last, prevM) {
+    const mit = ls.get('cf-verm-kredit') !== '0', p = state.kredit && state.kredit.params;
+    const schuld = mit && p ? (Number(p.kleinSaldo) || 0) + (Number(p.grossSaldo) || 0) : 0;
+    const sumF = (bis, f) => guthabenRows(bis).filter(r => f(r.inhaber)).reduce((a, r) => a + (r.typ === 'Schuld' ? -r.wert : r.wert), 0);
+    const box = (titel, f, abz) => { const v = last ? sumF(last, f) : 0, b = prevM ? sumF(prevM, f) : null, d = b == null ? null : v - b;
+      return '<div class="x-kpi"><div class="x-eyebrow">' + titel + '</div><div class="v">' + eur0(v - abz) + '</div><div class="d">' + (d == null ? '&nbsp;' : '<span class="' + (d >= 0 ? 'x-up' : 'x-down') + '">' + (d >= 0 ? '+' : '−') + eur0(Math.abs(d)) + '</span> Guthaben seit ' + mmY(prevM)) + (abz ? '<br>nach ' + eur0(abz) + ' Hauskrediten' : '') + '</div></div>'; };
+    return '<div class="x-card"><label class="x-toggle"><input type="checkbox" data-x-vkredit="1"' + (mit ? ' checked' : '') + '> Hauskredite einrechnen</label>' +
+      '<div class="x-grid">' + box(mit ? 'Gesamt netto' : 'Guthaben gesamt', () => true, schuld) + box('Maria und Martin', i => !istKind(i), schuld) + box('Pippa', i => i === 'Pippa', 0) + box('Lina', i => i === 'Lina', 0) + '</div>' +
+      '<p class="x-sub" style="margin:0.8rem 0 0">' + (last ? 'Stand ' + mmY(last) + ' · ' + ks.length + ' Konten. Die Veränderung zum Vormonat enthält Einzahlungen und neu erfasste Konten.' : 'Noch keine Stände eingetragen.') + '</p></div>';
+  }
+  // Verlauf: laufendes Quartal monatsweise, abgeschlossene Quartale und Jahre als aufklappbare Zeile.
+  // Unter jedem Wert die Veränderung zum vorherigen Stand: gesamt und „Markt“ ohne Sparraten und Depotkäufe.
+  const gOpen = {};
+  const mIdx = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1;
+  const pz = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
+  function bewegung(k, bis, vor) {
+    const w = letzter(k, bis), p = vor ? letzter(k, vor) : null;
+    if (!w || !p || w.monat <= vor || !(p.wert > 0)) return null;
+    let zu = rateOf(k) * (mIdx(w.monat) - mIdx(p.monat));
+    if (k.kr === 'tr' || k.kr === 'ing') krStaende().forEach(x => { if (x.monat > p.monat && x.monat <= w.monat) zu += Number(k.kr === 'tr' ? x.kaufTr : x.kaufIng) || 0; });
+    return { ges: w.wert / p.wert - 1, markt: /^(Cash|Schuld|Immobilie|Sonstiges)$/.test(k.typ) ? null : (w.wert - p.wert - zu) / p.wert };
+  }
+  function verlaufHtml(ks, ms, sel) {
+    const kopf = '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten; abgeschlossene Quartale und Jahre lassen sich aufklappen. Unter jedem Wert steht die Veränderung zum vorherigen Stand, dahinter „Markt“: dieselbe Veränderung ohne Sparrate und Depotkäufe. Gerechnet wird mit der heute hinterlegten Sparrate; bei Cash-Konten gibt es keine Markt-Zahl. Graue Werte sind fortgeschrieben.</p>';
+    if (!ms.length) return kopf + '<p class="x-muted">Noch keine Stände.</p></div>';
+    const vorOf = m => { const i = ms.indexOf(m); return i > 0 ? ms[i - 1] : null; };
+    const cell = (k, bis, vor, start) => { const l = letzter(k, bis); if (!l) return '<td class="num x-carry">–</td>';
+      const carry = l.monat < start, b = carry ? null : bewegung(k, bis, vor);
+      return '<td class="num' + (carry ? ' x-carry' : '') + '">' + (k.typ === 'Schuld' ? '−' : '') + fmtEur(l.wert) + (b ? '<span class="x-pct">' + pz(b.ges) + (b.markt != null ? ' · Markt ' + pz(b.markt) : '') + '</span>' : '') + '</td>'; };
+    const sumCell = (kind, bis, vor, fett) => { const v = summeGuthaben(bis, kind), pv = vor ? summeGuthaben(vor, kind) : null;
+      const neu = ks.some(k => (kind == null || istKind(inh(k)) === kind) && letzter(k, bis) && !(vor && letzter(k, vor)));
+      return '<td class="num">' + (fett ? '<b>' : '') + fmtEur(v) + (fett ? '</b>' : '') + (pv > 0 && !neu ? '<span class="x-pct">' + pz(v / pv - 1) + '</span>' : '') + '</td>'; };
+    const row = (label, bis, vor, start, attrs, cls) => '<tr class="' + cls + '" ' + attrs + '><td>' + label + '</td>' + ks.map(k => cell(k, bis, vor, start)).join('') + sumCell(false, bis, vor) + sumCell(true, bis, vor) + sumCell(null, bis, vor, true) + '</tr>';
+    const mon = (mo, lvl) => row(mmY(mo), mo, vorOf(mo), mo, 'data-x-gmon="' + mo + '"', 'x-click' + (mo === sel ? ' x-sel' : '') + (lvl ? ' x-sub' + lvl : ''));
+    const grp = (id, label, list, lvl) => row('<span class="x-chev">' + (gOpen[id] ? '▾' : '▸') + '</span>' + label, list[list.length - 1], vorOf(list[0]), list[0], 'data-x-gq="' + id + '"', 'x-click x-qrow' + (lvl ? ' x-sub' + lvl : ''));
+    const years = {};
+    ms.forEach(m => { const y = m.slice(0, 4), q = Math.floor((Number(m.slice(5)) - 1) / 3); ((years[y] = years[y] || {})[q] = years[y][q] || []).push(m); });
+    const last = ms[ms.length - 1], cy = last.slice(0, 4), cq = Math.floor((Number(last.slice(5)) - 1) / 3);
+    let body = '';
+    Object.keys(years).sort().reverse().forEach(y => {
+      const qs = Object.keys(years[y]).map(Number).sort((a, b) => b - a);
+      const quarter = (q, lvl) => { const list = years[y][q], id = y + 'Q' + (q + 1); return grp(id, 'Q' + (q + 1) + ' ' + y, list, lvl) + (gOpen[id] ? list.slice().reverse().map(mo => mon(mo, lvl + 1)).join('') : ''); };
+      if (y === cy) qs.forEach(q => { body += q === cq ? years[y][q].slice().reverse().map(mo => mon(mo, 0)).join('') : quarter(q, 0); });
+      else { const all = qs.slice().reverse().reduce((a, q) => a.concat(years[y][q]), []); body += grp(y, 'Jahr ' + y, all, 0) + (gOpen[y] ? qs.map(q => quarter(q, 1)).join('') : ''); }
+    });
+    return kopf + '<div class="x-scroll"><table class="x-table x-vl"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' + body + '</tbody></table></div></div>';
+  }
   function renderGuthaben() {
     const el = $('x-guthaben'); if (!el) return;
     const ae = document.activeElement;
     if (ae && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) return;
     const ks = konten(), ms = monate(), m = gMonth || ym(new Date()), kn = key => ks.find(k => k.kr === key).name;
     const last = ms[ms.length - 1], prevM = ms.length > 1 ? ms[ms.length - 2] : null;
-    const total = last ? summeGuthaben(last) : 0, before = prevM ? summeGuthaben(prevM) : null;
     const kst = krStaende().find(x => x.monat === m), base = !krStaende().length || m === krStaende()[0].monat;
     const row = k => { const w = wertIn(k, m), l = letzter(k, m < (last || m) ? m : null), vor = letzter(k);
       const ref = w == null ? (vor ? 'zuletzt ' + fmtEur(vor.wert) + ' (' + mmY(vor.monat) + ')' : 'noch kein Stand') : 'für ' + mmY(m) + ' eingetragen';
       return '<label class="x-grow"><span>' + esc(k.name) + ' <span class="x-chip' + (istKind(inh(k)) ? ' kind' : '') + '">' + esc(inh(k)) + '</span> <span class="x-chip">' + esc(k.typ) + '</span>' + (k.kr ? ' <span class="x-chip">Kreditablösung</span>' : '') + '</span><input type="text" inputmode="decimal" name="w_' + esc(k.id) + '" value="' + inDe(w) + '" placeholder="' + (vor ? inDe(vor.wert) : '0') + '"><span class="p">' + ref + '</span></label>'; };
     const ked = gKEdit ? ks.find(k => k.id === gKEdit) : null;
     if (!ked) gKEdit = null;
-    const shown = ms.slice(-24).reverse();
     el.innerHTML =
-      '<div class="x-card"><div class="x-grid"><div class="x-kpi"><div class="x-eyebrow">Guthaben gesamt</div><div class="v">' + eur0(total) + '</div><div class="d">' + (last ? 'Stand ' + mmY(last) + ' · ' + ks.length + ' Konten' : 'Noch keine Stände eingetragen') + '</div></div>' +
-      '<div class="x-kpi"><div class="x-eyebrow">Zum Vormonat</div><div class="v ' + (before == null ? '' : total - before >= 0 ? 'x-up' : 'x-down') + '">' + (before == null ? '–' : (total - before >= 0 ? '+' : '−') + eur0(Math.abs(total - before))) + '</div><div class="d">' + (before == null ? 'braucht zwei Monate mit Ständen' : 'gegenüber ' + mmY(prevM) + ', einschließlich Einzahlungen und neu erfasster Konten') + '</div></div></div></div>' +
+      gKpis(ks, last, prevM) +
       '<div class="x-card"><h3 class="x-h">Monatsstand eintragen</h3><p class="x-sub">Einmal im Monat die aktuellen Stände eintragen. Leere Felder bleiben beim letzten bekannten Wert. Die drei Konten mit dem Vermerk „Kreditablösung“ landen automatisch dort und müssen zusammen eingetragen werden. Für einen älteren Monat den Monat umstellen oder unten im Verlauf anklicken.</p>' +
       '<form id="x-gform" class="x-edit"><label class="x-gmon">Monat <input type="month" name="monat" value="' + esc(m) + '"></label>' +
       '<div class="x-grows">' + ks.map(row).join('') + '</div>' +
@@ -463,10 +514,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + (k.notiz ? '<span class="x-cell-sub" style="max-width:38rem">' + esc(k.notiz) + '</span>' : '') + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (k.kr && !KRRATE[k.id] ? '<span class="x-muted" title="Die Einzahlung pro Quartal steht in den Einstellungen der Kreditablösung">–</span>' : '<input class="x-rate" type="text" inputmode="decimal" data-x-krate="' + esc(k.id) + '" value="' + (rateOf(k) ? inDe(rateOf(k)) : '') + '" placeholder="–" title="Monatliche Sparrate in €"' + (k.kr && !(state.kredit && state.kredit.params) ? ' disabled' : '') + '>') + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td>' +
         (k.kr ? '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button><span class="x-muted">Kreditablösung</span>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Name, Zuordnung und Art ändern">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="x-sub" id="x-ratesum" style="margin:0.6rem 0 0">' + rateSumText() + '</p><form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button><input name="notiz" placeholder="Notiz, z.B. Vertragsnummer, Zins, Fristen" value="' + (ked && ked.notiz ? esc(ked.notiz) : '') + '"' + (ked && ked.kr ? ' disabled' : '') + '>' + (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
-      '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten. Graue Werte sind vom letzten Eintrag fortgeschrieben.</p>' +
-      (shown.length ? '<div class="x-scroll"><table class="x-table"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' +
-        shown.map(mo => '<tr class="x-click' + (mo === m ? ' x-sel' : '') + '" data-x-gmon="' + mo + '"><td>' + mmY(mo) + '</td>' + ks.map(k => { const w = wertIn(k, mo), l = w == null ? letzter(k, mo) : null;
-          return '<td class="num' + (w == null ? ' x-carry' : '') + '">' + (w != null ? (k.typ === 'Schuld' ? '−' : '') + fmtEur(w) : l ? (k.typ === 'Schuld' ? '−' : '') + fmtEur(l.wert) : '–') + '</td>'; }).join('') + '<td class="num">' + fmtEur(summeGuthaben(mo, false)) + '</td><td class="num">' + fmtEur(summeGuthaben(mo, true)) + '</td><td class="num"><b>' + fmtEur(summeGuthaben(mo)) + '</b></td></tr>').join('') + '</tbody></table></div>' : '<p class="x-muted">Noch keine Stände.</p>') + '</div>';
+      verlaufHtml(ks, ms, m);
   }
   function saveGuthaben(form) {
     const el = form.elements, m = el.namedItem('monat').value, ks = konten(), vals = {};
@@ -560,6 +608,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (t.dataset && t.dataset.xSim) { setSim(t.dataset.xSim === '1'); return; }
     if (t.dataset && t.dataset.xRo) { if (simBackup) setSim(false); readOnly = true; ls.set('cf-readonly', '1'); render(); return; }
     if (t === ropill) { readOnly = false; ls.set('cf-readonly', '0'); render(); return; }
+    const gq = t.closest && t.closest('[data-x-gq]');
+    if (gq) { gOpen[gq.dataset.xGq] = !gOpen[gq.dataset.xGq]; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); return; }
     const gm = t.closest && t.closest('[data-x-gmon]');
     if (gm) { gMonth = gm.dataset.xGmon; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const f = $('x-gform'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (t.dataset && t.dataset.xKmove) {
@@ -587,7 +637,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   });
   document.body.addEventListener('change', (e) => {
     const t = e.target;
-    if (t && t.dataset && t.dataset.xVkredit) { ls.set('cf-verm-kredit', t.checked ? '1' : '0'); t.blur(); renderCockpit(); return; }
+    if (t && t.dataset && t.dataset.xVkredit) { ls.set('cf-verm-kredit', t.checked ? '1' : '0'); t.blur(); renderCockpit(); renderGuthaben(); return; }
     if (t && t.dataset && t.dataset.xKrate) {
       const id = t.dataset.xKrate, g = G(), v = numDe(t.value), n = v === null ? 0 : v;
       if (!(n >= 0)) { showToast('Bitte einen Betrag ab 0 eintragen'); return; }
