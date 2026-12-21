@@ -1657,7 +1657,7 @@ footer {
   <div class="tab-content" data-content="freistellungen">
     <div class="toolbar">
       <div class="toolbar-left">
-        <span class="section-desc" style="margin:0">Sparerpauschbetrag je Institut – Eltern zusammen max. 2.000 €, Kinder je 1.000 €.</span>
+        <span class="section-desc" style="margin:0">Sparerpauschbetrag je Institut – Eltern zusammen max. 2.000 €, Kinder je 1.000 € (oder NV-Bescheinigung: Kapitalerträge ganz ohne Abzug).</span>
       </div>
       <button class="btn" data-add="freistellung">+ Freistellungsauftrag</button>
     </div>
@@ -1784,6 +1784,8 @@ const FSA_INHABER = ['gemeinsam', 'Martin', 'Maria', 'Lina', 'Pippa'];
 const FSA_ELTERN = ['gemeinsam', 'Martin', 'Maria'];
 const FSA_LIMIT_ELTERN = 2000;
 const FSA_LIMIT_KIND = 1000;
+const FSA_ARTEN = [['FSA', 'Freistellungsauftrag'], ['NV', 'NV-Bescheinigung (kein Limit)']];
+const isNv = f => (f && f.art) === 'NV';
 const FREQUENZEN = [[12, 'monatlich'], [4, 'quartalsweise'], [2, 'halbjährlich'], [1, 'jährlich']];
 
 // ─────────────  DEFAULT DATA  ─────────────
@@ -2082,7 +2084,44 @@ function renderFreistellungen() {
     ...['Lina', 'Pippa'].map(k => ({ title: k, limit: FSA_LIMIT_KIND, items: list.filter(f => f.inhaber === k) })),
   ].filter(g => g.items.length > 0);
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const soonIso = new Date(Date.now() + 120 * 864e5).toISOString().slice(0, 10);
+  const nvLabel = f => {
+    const bis = f.gueltigBis || '';
+    if (bis && bis < todayIso) return { cls: 'over', txt: `NV-Bescheinigung abgelaufen am ${fmtDateDe(bis)} – neue beantragen!` };
+    if (bis && bis <= soonIso) return { cls: 'over', txt: `NV-Bescheinigung · gültig bis ${fmtDateDe(bis)} – Verlängerung beantragen` };
+    return { cls: 'free', txt: `NV-Bescheinigung · gültig bis ${bis ? fmtDateDe(bis) : '?'} · keine Abgeltungsteuer` };
+  };
+
   body.innerHTML = groups.map(g => {
+    const nv = g.items.find(isNv);
+    if (nv && g.limit === FSA_LIMIT_KIND) {
+      const lab = nvLabel(nv);
+      const nvRows = g.items.map(f => `<tr>
+        <td><div>${escapeHtml(f.bezeichnung || '')}</div>${f.kommentar ? `<div class="muted" style="font-style:italic">${escapeHtml(f.kommentar)}</div>` : ''}</td>
+        <td class="hide-sm" style="color: var(--ink-muted);">${escapeHtml(f.inhaber || '')}</td>
+        <td class="num">${isNv(f) ? 'NV-Bescheinigung' : fmtEur(Number(f.betrag) || 0)}</td>
+        <td class="num">${isNv(f) ? `${f.gueltigVon ? fmtDateDe(f.gueltigVon) + ' – ' : 'bis '}${fmtDateDe(f.gueltigBis || '')}` : fmtEur(Number(f.verbraucht) || 0)}</td>
+        <td class="num"><strong>${isNv(f) ? 'unbegrenzt' : fmtEur((Number(f.betrag) || 0) - (Number(f.verbraucht) || 0))}</strong></td>
+        <td class="col-actions" style="white-space:nowrap; text-align:right;">
+          <button class="btn-ghost" data-edit="freistellungen" data-id="${f.id}" title="Bearbeiten">✏️</button>
+          <button class="btn-ghost btn-danger" data-delete="freistellungen" data-id="${f.id}" title="Löschen">🗑️</button>
+        </td>
+      </tr>`).join('');
+      return `<div class="fsa-group">
+      <div class="fsa-group-head">
+        <span class="fsa-group-title">${escapeHtml(g.title)}</span>
+        <span class="fsa-group-sum ${lab.cls}">${lab.txt}</span>
+      </div>
+      <div class="fsa-bar" title="NV-Bescheinigung: Kapitalerträge werden ohne Steuerabzug ausgezahlt">
+        <span class="rest" style="width:100%"></span>
+      </div>
+      <table class="fsa-table">
+        <thead><tr><th>Institut</th><th class="hide-sm">Inhaber</th><th class="num">Art</th><th class="num">Gültig</th><th class="num">Frei</th><th></th></tr></thead>
+        <tbody>${nvRows}</tbody>
+      </table>
+    </div>`;
+    }
     const sumSet = g.items.reduce((a, f) => a + (Number(f.betrag) || 0), 0);
     const sumUsed = g.items.reduce((a, f) => a + Math.min(Number(f.verbraucht) || 0, Number(f.betrag) || 0), 0);
     const unassigned = g.limit - sumSet;
@@ -2716,8 +2755,10 @@ function getFieldConfigs() {
       fields: [
         { name: 'bezeichnung', label: 'Institut / Depot', type: 'text', required: true, placeholder: 'z.B. ING (inkl. Scalable)' },
         { name: 'inhaber', label: 'Inhaber', type: 'select', options: FSA_INHABER.map(x => [x, x]), default: 'gemeinsam', paired: true },
+        { name: 'art', label: 'Art', type: 'select', options: FSA_ARTEN, default: 'FSA', paired: true },
+        { name: 'gueltigBis', label: 'Gültig bis (nur NV)', type: 'date', paired: true },
         { name: 'stand', label: 'Stand (Verbrauch)', type: 'date', defaultToday: true, paired: true },
-        { name: 'betrag', label: 'Eingestellt (€)', type: 'number', step: '0.01', required: true, paired: true },
+        { name: 'betrag', label: 'Eingestellt (€) – bei NV leer lassen', type: 'number', step: '0.01', paired: true },
         { name: 'verbraucht', label: 'Davon verbraucht (€)', type: 'number', step: '0.01', paired: true },
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
@@ -4287,7 +4328,7 @@ tryPassAuthGate();
 
 // ─────────────  VERSION / UPDATE-HINWEIS  ─────────────
 // Bei jedem Deploy erhöhen, und dieselbe Nummer unten bei kredit.js?v=… eintragen.
-const APP_VERSION = '2026-12-20.1';
+const APP_VERSION = '2026-12-21.1';
 let lastUpdateCheck = 0;
 async function checkForUpdate() {
   if (!/^https?:$/.test(location.protocol) || Date.now() - lastUpdateCheck < 60000) return;
@@ -4432,7 +4473,7 @@ document.getElementById('banner-conflict-keep-btn').addEventListener('click', as
 // ─────────────  INIT  ─────────────
 render();
 </script>
-<script src="kredit.js?v=2026-12-20.1"></script>
-<script src="extras.js?v=2026-12-20.1"></script>
+<script src="kredit.js?v=2026-12-21.1"></script>
+<script src="extras.js?v=2026-12-21.1"></script>
 </body>
 </html>
