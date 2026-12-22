@@ -228,7 +228,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   function startCell(k) {
     const s = seitStart(k); if (!s) return '<span class="x-muted">–</span>';
     return '<span class="' + (s.gewinn >= 0 ? 'x-up' : 'x-down') + '" title="Stand ' + mmY(s.monat) + ' minus ' + fmtEur(s.eingezahlt) + ' eingezahlt">' + (s.gewinn >= 0 ? '+' : '−') + eur0(Math.abs(s.gewinn)) + '</span>' +
-      '<span class="x-cell-sub">' + (s.quote == null ? '' : (s.quote >= 0 ? '+' : '') + pct(s.quote) + ' · ') + 'eingezahlt ' + eur0(s.eingezahlt) + '</span>';
+      (s.quote == null ? '' : '<span class="x-cell-sub">' + (s.quote >= 0 ? '+' : '') + pct(s.quote) + '</span>');
   }
   // Zweck je Konto (z.B. Altersvorsorge); die drei festen Konten gehören immer zur Kreditablösung.
   const zweckOf = k => k.kr ? 'Kreditablösung' : (typeof k.zweck === 'string' ? k.zweck.trim() : '');
