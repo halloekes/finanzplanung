@@ -1,6 +1,6 @@
-// plus.js – Graphen je Konto, Notgroschen, Abgleich mit dem Bankexport, Hochrechnung zur Rente, Notfall-Blatt.
+// plus.js – Graphen je Konto, Abgleich mit dem Bankexport, Hochrechnung zur Rente, Notfall-Blatt.
 // Nutzt window.CF aus extras.js. Persönliche Werte stehen nur in der Daten-Datei, nie im Code:
-// state.guthaben.historie, state.guthaben.notZiel, state.abgleich, state.ausblick, state.notfall.
+// state.guthaben.historie, state.guthaben.ohneStand, state.abgleich, state.ausblick, state.notfall.
 (function () {
   'use strict';
   if (typeof state === 'undefined' || !window.CF) return;
@@ -136,26 +136,6 @@ body.x-readonly .p-edit { display: none !important; }
     pushHistory(); const h = hist(); h[id] = Object.assign(h[id] || {}, out); f.elements.text.value = ''; blur(); commit(); showToast(n === 1 ? '1 Stand nachgetragen' : n + ' Stände nachgetragen');
   }
 
-  // ───────── Notgroschen ─────────
-  function monatsbedarf() {
-    const k = CF.kpis(), spar = state.positionen.filter(p => p.kategorie === 'Kredit' && p.zielkonto).reduce((s, p) => s + monatlich(p), 0), rueck = state.einnahmen.filter(e => /rückerstattung/i.test(e.bezeichnung)).reduce((s, e) => s + monatlich(e), 0);
-    return Math.max(0, k.fix + k.c.sumByCat.Lebenshaltung - spar - rueck);
-  }
-  function notgroschen() {
-    const orte = document.querySelectorAll('[data-x-notgroschen]'); if (!orte.length) return;
-    const ks = CF.konten().filter(k => /^notgroschen$/i.test(CF.zweckOf(k)));
-    let html = '';
-    if (ks.length) {
-      const da = ks.map(k => ({ k, l: CF.letzter(k) })), sum = da.reduce((s, x) => s + (x.l ? x.l.wert : 0), 0), fehlt = da.filter(x => !x.l), b = monatsbedarf(), ziel = Number(CF.G().notZiel) || 3, mon = b > 0 ? sum / b : 0;
-      const rate = state.positionen.filter(p => ks.some(k => k.name === p.zielkonto)).reduce((s, p) => s + monatlich(p), 0), rest = ziel * b - sum;
-      html = '<div class="x-card"><h3 class="x-h">Notgroschen</h3>' + (fehlt.length === da.length
-        ? '<p class="x-sub" style="margin:0">Für ' + fehlt.map(x => esc(x.k.name)).join(', ') + ' gibt es noch keinen Stand. Sobald er eingetragen ist, steht hier, wie viele Monate ihr ohne Gehalt auskommt. Ziel sind ' + ziel + ' Monate, das wären ' + eur0(ziel * b) + '.</p><button type="button" class="x-btn dark" style="margin-top:0.7rem" data-x-go="guthaben">Stand eintragen</button>'
-        : '<div class="x-kpi"><div class="v">' + mon.toFixed(1).replace('.', ',') + ' Monate</div><div class="d">' + eur0(sum) + ' bei ' + eur0(b) + ' Bedarf im Monat</div></div><div class="p-meter"><span style="width:' + Math.min(100, mon / ziel * 100).toFixed(0) + '%"></span></div><p class="x-sub" style="margin:0">' + (rest <= 0 ? 'Ziel von ' + ziel + ' Monaten erreicht. Was darüber hinaus auf dem Konto liegt, könnte ins Depot.' : 'Bis zum Ziel von ' + ziel + ' Monaten fehlen ' + eur0(rest) + (rate > 0 ? '. Bei ' + eur0(rate) + ' im Monat ist es in ' + Math.ceil(rest / rate) + ' Monaten voll.' : '.')) + '</p>') +
-        '<label class="x-sub p-edit" style="display:block;margin:0.7rem 0 0">Ziel in Monaten <input class="p-in" style="width:4rem" inputmode="numeric" data-p-notziel="1" value="' + ziel + '"></label><p class="x-sub" style="margin:0.5rem 0 0">Bedarf: Fixkosten und Lebenshaltung ohne Sparen, Rücklagen und erstattete Raten. Gezählt werden Konten mit dem Zweck „Notgroschen“.</p></div>';
-    }
-    orte.forEach(o => { if (!tippt(o)) o.innerHTML = html; });
-  }
-
   // ───────── Abgleich mit dem Bankexport ─────────
   let umsaetze = null, dateien = [];
   const A = () => { if (!state.abgleich || typeof state.abgleich !== 'object') state.abgleich = {}; if (!Array.isArray(state.abgleich.regeln)) state.abgleich.regeln = []; return state.abgleich; };
@@ -276,7 +256,7 @@ body.x-readonly .p-edit { display: none !important; }
   const istCash = k => k.typ === 'Cash' || /\bcash\b/i.test(k.name);
   function rechne(P, rend) {
     const t0 = mIdx(ym(new Date())), t1 = mIdx(P.ziel), topf = { d: 0, c: 0, p: 0 }, rate = { d: 0, c: 0, p: Number(P.policeRate) || 0 };
-    CF.konten().forEach(k => { if (k.kr || CF.istKind(CF.inh(k)) || /^(notgroschen|urlaub|alltag|jahresausgaben)$/i.test(CF.zweckOf(k)) || !/^(Depot|Cash|Police|Bausparer)$/.test(k.typ)) return; const l = CF.letzter(k), x = istCash(k) ? 'c' : k.typ === 'Depot' ? 'd' : 'p'; topf[x] += l ? l.wert : 0; rate[x] += CF.rateOf(k); });
+    CF.konten().forEach(k => { if (k.kr || CF.istKind(CF.inh(k)) || !/^(Depot|Cash|Police|Bausparer)$/.test(k.typ)) return; const l = CF.letzter(k), x = istCash(k) ? 'c' : k.typ === 'Depot' ? 'd' : 'p'; topf[x] += l ? l.wert : 0; rate[x] += CF.rateOf(k); });
     const kr = state.kredit, KP = kr && kr.params, mod = window.__krModel; let rest = null, eK = 1e9, eG = 1e9, eM = 1e9, k0 = 0;
     if (KP && mod && kr.staende && kr.staende.length) { rest = mod.sim(KP, kr.staende, { r: rend / 100, extra: 0, baus: false }); eK = rest.eK; eG = rest.eG; eM = Math.max(eK, eG); const l = kr.staende[kr.staende.length - 1]; k0 = l.cash + l.tr + l.ing; }
     const m = z => Math.pow(1 + z / 100, 1 / 12), md = m(rend), mc = m(P.cashZins), mp = m(P.policeZins), mi = m(P.inflation), fa = P.freiAnteil / 100, aus = P.auszahlungen || [];
@@ -302,7 +282,7 @@ body.x-readonly .p-edit { display: none !important; }
         '<div class="x-card"><h3 class="x-h">Vermögen bis zum Ruhestand</h3><p class="x-sub">In heutiger Kaufkraft, bei drei Renditen</p>' + linie([{ name: pz(P.rendite + 2) + ' Rendite', farbe: FARBE.grau, pts: S[2].pts, label: pz(P.rendite + 2) }, { name: pz(P.rendite) + ' Rendite', farbe: FARBE.wert, pts: S[1].pts, label: pz(P.rendite) }, { name: pz(P.rendite - 2) + ' Rendite', farbe: FARBE.grau, pts: S[0].pts, label: pz(P.rendite - 2) }], { w: 760, h: 280, r: 48, jahre: true, null0: true, titel: 'Vermögen bis zum Ruhestand' }) +
         '<div class="x-scroll"><table class="x-table"><thead><tr><th>Rendite</th><th class="num">Vermögen im ' + mmY(P.ziel) + '</th><th class="num">Daraus im Monat</th><th class="num">Mit beiden Renten</th></tr></thead><tbody>' + S.map(s => '<tr><td>' + pz(s.r) + '</td><td class="num">' + eur0(s.W) + '</td><td class="num">' + eur0(s.monat) + '</td><td class="num">' + eur0(s.monat + r1 + r2) + '</td></tr>').join('') + '</tbody></table></div></div>';
       const aus = P.auszahlungen || [];
-      h += '<div class="x-card"><h3 class="x-h">Was drinsteckt</h3><ul class="x-help" style="margin:0.3rem 0 0 1.2rem"><li>Alle Depots, Policen, Cash-Konten und der Bausparer der Eltern mit den Sparraten aus dem Tab Guthaben. Notgroschen und Urlaubskasse bleiben außen vor.</li>' + (b.rest ? '<li>Der Topf der Kreditablösung zahlt erst die beiden Hauskredite ab. Danach ' + (b.rest.ueber >= 0 ? 'bleiben ' + eur0(b.rest.ueber) + ' übrig' : 'fehlen ' + eur0(-b.rest.ueber)) + ' und die frei gewordenen Raten fließen zu ' + pz(P.freiAnteil) + ' ins Depot.</li>' : '') + (aus.length ? '<li>Auszahlungen: ' + aus.map(a => esc(a.name) + ' ' + eur0(a.betrag) + ' im ' + mmY(a.monat) + (mIdx(a.monat) > mIdx(P.ziel) ? ' (nach Rentenbeginn, nicht eingerechnet)' : '')).join(', ') + '.</li>' : '') + '<li>Nicht drin: vermietete Immobilie, eigenes Haus, Betriebsrenten, Mitarbeiteroptionen, Gehaltserhöhungen und die Steuer auf Kursgewinne.</li>' + (P.hinweis ? '<li>' + esc(P.hinweis) + '</li>' : '') + '</ul></div>';
+      h += '<div class="x-card"><h3 class="x-h">Was drinsteckt</h3><ul class="x-help" style="margin:0.3rem 0 0 1.2rem"><li>Alle Depots, Policen, Cash-Konten und der Bausparer der Eltern mit den Sparraten aus dem Tab Guthaben. Girokonto und bunq-Konten bleiben außen vor.</li>' + (b.rest ? '<li>Der Topf der Kreditablösung zahlt erst die beiden Hauskredite ab. Danach ' + (b.rest.ueber >= 0 ? 'bleiben ' + eur0(b.rest.ueber) + ' übrig' : 'fehlen ' + eur0(-b.rest.ueber)) + ' und die frei gewordenen Raten fließen zu ' + pz(P.freiAnteil) + ' ins Depot.</li>' : '') + (aus.length ? '<li>Auszahlungen: ' + aus.map(a => esc(a.name) + ' ' + eur0(a.betrag) + ' im ' + mmY(a.monat) + (mIdx(a.monat) > mIdx(P.ziel) ? ' (nach Rentenbeginn, nicht eingerechnet)' : '')).join(', ') + '.</li>' : '') + '<li>Nicht drin: vermietete Immobilie, eigenes Haus, Betriebsrenten, Mitarbeiteroptionen, Gehaltserhöhungen und die Steuer auf Kursgewinne.</li>' + (P.hinweis ? '<li>' + esc(P.hinweis) + '</li>' : '') + '</ul></div>';
     }
     h += '<div class="x-card p-edit"><h3 class="x-h">Annahmen</h3><p class="x-sub">Die gesetzlichen Renten stehen in der jährlichen Renteninformation: der Betrag „ohne Rentenanpassungen“. Die Rechnung nimmt an, dass sie mit der Inflation steigen.</p><form id="p-aform"><div class="p-felder">' + AF.map(f => '<label>' + f[1] + '<input class="p-in" name="' + f[0] + '" ' + (f[2] ? 'type="month"' : 'inputmode="decimal"') + ' value="' + esc(f[2] ? P[f[0]] : String(P[f[0]]).replace('.', ',')) + '"></label>').join('') + '</div><button class="x-btn dark" type="submit">Neu rechnen</button></form></div>';
     el.innerHTML = h;
@@ -334,7 +314,7 @@ body.x-readonly .p-edit { display: none !important; }
       (N.kontakte.length ? karte('Ansprechpartner', tab(['Aufgabe', 'Name', 'Telefon', 'E-Mail'], N.kontakte.map(k => [esc(k.rolle), '<strong>' + esc(k.name) + '</strong>', esc(k.tel || '–'), esc(k.mail || '–')]))) : '') +
       (leben.length ? karte('Zahlen im Todesfall', tab(['Versichert ist', 'Gesellschaft', 'Vertrag', 'Nummer', 'Auszahlung an'], leben.slice().sort((a, b) => (a.vp || '') < (b.vp || '') ? 1 : -1).map(v => ['<strong>' + esc(v.vp) + '</strong>', esc(v.versicherer), link(v), esc(v.vertragsnummer), esc(v.vn)])), 'Diese Verträge zuerst melden. „Auszahlung an“ nennt den Versicherungsnehmer; ein abweichend eingetragenes Bezugsrecht steht im Vertrag.') : '') +
       (N.hinweise.length ? karte('Gut zu wissen', '<ul>' + N.hinweise.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>') : '') +
-      karte('Konten und Depots', tab(['Konto', 'Gehört zu', 'Zweck', '>Letzter Stand', 'Monat'], CF.konten().map(k => { const l = CF.letzter(k); return [esc(k.name), esc(CF.inh(k)), esc(CF.zweckOf(k) || k.typ), l ? fmtEur(l.wert) : '–', l ? mmY(l.monat) : '–']; }))) +
+      karte('Konten und Depots', tab(['Konto', 'Gehört zu', 'Zweck', '>Letzter Stand', 'Monat'], CF.konten().map(k => { const l = CF.letzter(k); return [esc(k.name), esc(CF.inh(k)), esc(CF.zweckOf(k) || k.typ), l ? fmtEur(l.wert) : '–', l ? mmY(l.monat) : '–']; }).concat((CF.G().ohneStand || []).map(k => [esc(k.name), esc(k.inhaber || 'Eltern'), esc(k.zweck || ''), 'siehe Bank-App', '–'])))) +
       (kred.length ? karte('Kredite', tab(['Kredit', '>Rate im Monat', 'Hinweis'], kred.map(p => [esc(p.bezeichnung), fmtEur(monatlich(p)), esc(kurz(p.kommentar))])), KP ? 'Beide Hauskredite zusammen: rund ' + eur0((Number(KP.kleinSaldo) || 0) + (Number(KP.grossSaldo) || 0)) + ' Restschuld laut Kreditablösung. Die Zinsbindung endet ' + mmY(KP.kleinEnde) + ' und ' + mmY(KP.grossEnde) + '.' : '') : '') +
       karte('Alle Versicherungen', tab(['Gesellschaft', 'Vertrag', 'Nummer', 'Versichert', '>Beitrag'], V.map(v => [esc(v.versicherer), link(v), esc(v.vertragsnummer), esc(v.vp), fmtEur(Number(v.betrag) || 0) + ' ' + freqLabel(v.proJahr)]))) +
       karte('Was jeden Monat läuft', tab(['Posten', 'Konto', '>Im Monat'], state.einnahmen.filter(gilt).map(e => [esc(e.bezeichnung) + ' (Einnahme)', esc(e.zielkonto), '+' + fmtEur(monatlich(e))]).concat(state.positionen.filter(p => gilt(p) && p.kategorie !== 'Kredit').map(p => [esc(p.bezeichnung), esc(p.quellkonto) + (p.zielkonto ? ' → ' + esc(p.zielkonto) : ''), '−' + fmtEur(monatlich(p))]))));
@@ -354,7 +334,6 @@ body.x-readonly .p-edit { display: none !important; }
   document.body.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'p-csv') { dateienLesen(Array.from(t.files)).catch(err => showToast('Datei nicht lesbar: ' + err.message)); return; }
-    if (t.dataset && t.dataset.pNotziel) { const n = numDe(t.value); if (!(n > 0)) { showToast('Bitte eine Zahl über 0 eintragen'); return; } pushHistory(); CF.G().notZiel = n; blur(); commit(); return; }
     if (t.dataset && t.dataset.pZu && t.value) { const a = t.closest('.p-akt'); pushHistory(); A().regeln.push({ z: a.dataset.z, sg: Number(a.dataset.sg), b: Number(a.dataset.b), ziel: t.value }); blur(); commit(); }
   });
   document.body.addEventListener('submit', e => {
@@ -363,8 +342,8 @@ body.x-readonly .p-edit { display: none !important; }
     if (e.target.id === 'p-nform') { e.preventDefault(); const z = n => e.target.elements[n].value.split('\n').map(x => x.trim()).filter(Boolean); pushHistory(); state.notfall = Object.assign({}, state.notfall, { schritte: z('schritte'), hinweise: z('hinweise'), kontakte: z('kontakte').map(l => { const p = l.split(';').map(x => x.trim()); return { rolle: p[0], name: p[1] || '', tel: p[2] || '', mail: p[3] || '' }; }) }); nfEdit = false; blur(); commit(); showToast('Gespeichert'); }
   });
 
-  window.PLUS = { notgroschen, graphen, lesen, setUmsaetze: (t, n) => { umsaetze = t; dateien = n || []; }, abgleichen, rechne };
-  function alles() { Object.keys(charts).forEach(k => delete charts[k]); [notgroschen, graphen, renderAbgleich, renderAusblick, renderNotfall].forEach(f => { try { f(); } catch (err) { console.warn('plus render:', err); } }); }
+  window.PLUS = { graphen, lesen, setUmsaetze: (t, n) => { umsaetze = t; dateien = n || []; }, abgleichen, rechne };
+  function alles() { Object.keys(charts).forEach(k => delete charts[k]); [graphen, renderAbgleich, renderAusblick, renderNotfall].forEach(f => { try { f(); } catch (err) { console.warn('plus render:', err); } }); }
   const vorher = window.render;
   window.render = function () { const r = vorher.apply(this, arguments); alles(); return r; };
   alles();
