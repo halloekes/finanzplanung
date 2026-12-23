@@ -303,6 +303,20 @@ body.x-readonly .p-edit { display: none !important; }
   // Links in Notfall-Texten: [Text](Adresse), nur Webseiten und die Notizen-App
   const mitLinks = t => esc(t).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|mobilenotes:\/\/[^\s)]*)\)/g, (m, a, u) => '<a href="' + u + '"' + (u[0] === 'h' ? ' target="_blank" rel="noopener"' : '') + ' style="color:var(--accent);text-decoration:underline">' + a + '</a>');
   const NF0 = { schritte: ['Arzt rufen, Totenschein ausstellen lassen, Bestatter beauftragen. Mehrere Sterbeurkunden bestellen.', 'Risiko-Lebensversicherungen sofort melden, die Nummern stehen unten.', 'Arbeitgeber und Krankenkasse informieren.', 'Banken informieren. Gemeinschaftskonten laufen in der Regel weiter, Einzelkonten werden gesperrt.', 'Witwen- oder Witwerrente und Waisenrente bei der Deutschen Rentenversicherung beantragen.'], kontakte: [], hinweise: [] };
+  // Gevestete Optionen: linear je Kalendermonat ab Ausgabe, vor Ablauf des Cliffs nichts. Zählt volle Monate bis zum letzten Monatsende.
+  function vesting(o, jm) {
+    const n = Number(o.anzahl) || 0, dauer = Number(o.monate) || 0; if (!o.start || !dauer) return null;
+    const m = mIdx(jm) - mIdx(o.start) + 1; return m < (Number(o.cliff) || 0) ? 0 : n * Math.min(Math.max(m, 0), dauer) / dauer;
+  }
+  function optionenKarte(tab, karte) {
+    const L = (state.notfall && state.notfall.optionen) || []; if (!L.length) return '';
+    const h = new Date(), ende = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate() === h.getDate(), jm = ym(new Date(h.getFullYear(), h.getMonth() - (ende ? 0 : 1), 1)), plus = (a, k) => { const i = mIdx(a) + k; return Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); };
+    const r0 = x => Math.round(x).toLocaleString('de-DE'), z = [], leute = [...new Set(L.map(o => o.person))];
+    leute.forEach(p => { const e = L.filter(o => o.person === p), sum = f => e.reduce((a, o) => a + (f(o) || 0), 0), ges = sum(o => Number(o.anzahl)), jetzt = sum(o => vesting(o, jm));
+      z.push(['<strong>' + esc(p) + '</strong>', '<strong>' + r0(ges) + '</strong>', '<strong>' + r0(jetzt) + '</strong>', r0(sum(o => vesting(o, plus(jm, 12)))), '']);
+      e.forEach(o => { const v = vesting(o, jm); z.push([o.start ? 'ab ' + mmY(o.start) : 'Vertrag fehlt', r0(o.anzahl), v == null ? 'offen' : r0(v), v == null ? 'offen' : r0(vesting(o, plus(jm, 12))), !o.start ? '' : '<span style="white-space:nowrap">' + (v >= o.anzahl ? 'voll' : 'voll Ende ' + mmY(plus(o.start, o.monate - 1)) + (v === 0 ? ', erste Ende ' + mmY(plus(o.start, o.cliff - 1)) : '')) + '</span>']); }); });
+    return karte('Mitarbeiteroptionen', tab(['Wer / Vertrag', '>Optionen', '>Gevestet', '>In 12 Monaten', 'Stand'], z), 'Gevestet zum Ende ' + mmY(jm) + ', rechnet sich jeden Monat selbst weiter. Elternzeit, längere Krankheit oder Teilzeit verschieben das Vesting und sind nicht berücksichtigt.');
+  }
   function renderNotfall() {
     const el = $('x-notfall'); if (!el || tippt(el)) return;
     const N = Object.assign({}, NF0, state.notfall || {});
@@ -320,6 +334,7 @@ body.x-readonly .p-edit { display: none !important; }
       (N.kontakte.length ? karte('Ansprechpartner', tab(['Aufgabe', 'Name', 'Telefon', 'E-Mail'], N.kontakte.map(k => [esc(k.rolle), '<strong>' + esc(k.name) + '</strong>', esc(k.tel || '–'), esc(k.mail || '–')]))) : '') +
       (leben.length ? karte('Zahlen im Todesfall', tab(['Versichert ist', 'Gesellschaft', 'Vertrag', 'Nummer', 'Auszahlung an'], leben.slice().sort((a, b) => (a.vp || '') < (b.vp || '') ? 1 : -1).map(v => ['<strong>' + esc(v.vp) + '</strong>', esc(v.versicherer), link(v), esc(v.vertragsnummer), esc(v.vn)])), 'Diese Verträge zuerst melden. „Auszahlung an“ nennt den Versicherungsnehmer; ein abweichend eingetragenes Bezugsrecht steht im Vertrag.') : '') +
       (N.hinweise.length ? karte('Gut zu wissen', '<ul>' + N.hinweise.map(s => '<li>' + mitLinks(s) + '</li>').join('') + '</ul>') : '') +
+      optionenKarte(tab, karte) +
       karte('Konten und Depots', tab(['Konto', 'Gehört zu', 'Zweck', '>Letzter Stand', 'Monat'], CF.konten().map(k => { const l = CF.letzter(k); return [esc(k.name), esc(CF.inh(k)), esc(CF.zweckOf(k) || k.typ), l ? fmtEur(l.wert) : '–', l ? mmY(l.monat) : '–']; }).concat((CF.G().ohneStand || []).map(k => [esc(k.name), esc(k.inhaber || 'Eltern'), esc(k.zweck || ''), 'siehe Bank-App', '–'])))) +
       (kred.length ? karte('Kredite', tab(['Kredit', '>Rate im Monat', 'Hinweis'], kred.map(p => [esc(p.bezeichnung), fmtEur(monatlich(p)), esc(kurz(p.kommentar))])), KP ? 'Beide Hauskredite zusammen: rund ' + eur0((Number(KP.kleinSaldo) || 0) + (Number(KP.grossSaldo) || 0)) + ' Restschuld laut Kreditablösung. Die Zinsbindung endet ' + mmY(KP.kleinEnde) + ' und ' + mmY(KP.grossEnde) + '.' : '') : '') +
       karte('Alle Versicherungen', tab(['Gesellschaft', 'Vertrag', 'Nummer', 'Versichert', '>Beitrag'], V.map(v => [esc(v.versicherer), link(v), esc(v.vertragsnummer), esc(v.vp), fmtEur(Number(v.betrag) || 0) + ' ' + freqLabel(v.proJahr)]))) +
