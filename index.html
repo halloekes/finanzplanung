@@ -634,6 +634,7 @@ header {
   user-select: none;
 }
 .data-table .note-i:hover, .data-table .note-i.open { color: var(--ink); border-color: var(--ink-muted); }
+.zeit-badge { display: inline-block; font-size: 0.68rem; font-weight: 600; color: var(--gold); background: var(--gold-soft); border-radius: 999px; padding: 0.1rem 0.5rem; margin-left: 0.3rem; white-space: nowrap; }
 #note-pop {
   position: fixed;
   z-index: 50;
@@ -1871,7 +1872,7 @@ function migrateState(s) {
 
 // Monatliche Versicherungskosten je Kalendermonat festhalten (letzter Stand des Monats zählt)
 function versKosten() {
-  const aktive = (state.versicherungen || []).filter(v => v.aktiv);
+  const aktive = (state.versicherungen || []).filter(gilt);
   return { summe: Math.round(aktive.reduce((s, v) => s + monatlich(v), 0) * 100) / 100, anzahl: aktive.length };
 }
 function trackVersHistory() {
@@ -1933,8 +1934,18 @@ function newId(prefix) {
 }
 
 // ─────────────  COMPUTATIONS  ─────────────
+// Gültigkeit: optional „gültig ab“ und „gültig bis“ (JJJJ-MM-TT, beide Tage zählen mit).
+function heuteIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function vorbei(item) { return Boolean(item.bis) && item.bis < heuteIso(); }
+function kommtNoch(item) { return Boolean(item.ab) && item.ab > heuteIso(); }
+function gilt(item) { return Boolean(item.aktiv) && !vorbei(item) && !kommtNoch(item); }
+function zeitBadge(item) {
+  if (!item.aktiv || (!item.ab && !item.bis)) return '';
+  const t = vorbei(item) ? 'beendet am ' + fmtDateDe(item.bis) : kommtNoch(item) ? 'ab ' + fmtDateDe(item.ab) + (item.bis ? ' bis ' + fmtDateDe(item.bis) : '') : item.bis ? 'bis ' + fmtDateDe(item.bis) : '';
+  return t ? ' <span class="zeit-badge" title="Zählt nur im angegebenen Zeitraum">' + t + '</span>' : '';
+}
 function monatlich(item) {
-  if (!item.aktiv) return 0;
+  if (!gilt(item)) return 0;
   return (Number(item.betrag) || 0) * (Number(item.proJahr) || 0) / 12;
 }
 
@@ -1943,7 +1954,7 @@ function monatlich(item) {
 // Lebenshaltungs-Pauschale). Ein Abo, das von so einem Konto abgeht, ist über die Umbuchung
 // schon in den Ausgaben enthalten und darf nicht noch einmal gezählt werden.
 function pauschalKonten() {
-  return new Set(state.positionen.filter(p => p.aktiv && p.zielkonto).map(p => p.zielkonto));
+  return new Set(state.positionen.filter(p => gilt(p) && p.zielkonto).map(p => p.zielkonto));
 }
 function aboInPauschale(a, konten) {
   return (konten || pauschalKonten()).has(a.quellkonto);
@@ -2402,9 +2413,9 @@ function renderEinnahmen() {
     return;
   }
   tbody.innerHTML = items.map(e => `
-    <tr class="${e.aktiv ? '' : 'inactive'}" data-id="${e.id}">
+    <tr class="${gilt(e) ? '' : 'inactive'}" data-id="${e.id}">
       <td class="col-checkbox"><span class="checkbox ${e.aktiv ? 'checked' : ''}" data-toggle="einnahmen" data-id="${e.id}"></span></td>
-      <td>${escapeHtml(e.bezeichnung)}</td>
+      <td>${escapeHtml(e.bezeichnung)}${zeitBadge(e)}</td>
       <td class="col-num">${fmtEur(e.betrag)}</td>
       <td>${freqLabel(e.proJahr)}</td>
       <td class="col-num"><strong>${fmtEur(monatlich(e))}</strong></td>
@@ -2433,10 +2444,10 @@ function renderPositionen() {
     return;
   }
   tbody.innerHTML = items.map(p => `
-    <tr class="${p.aktiv ? '' : 'inactive'}" data-id="${p.id}">
+    <tr class="${gilt(p) ? '' : 'inactive'}" data-id="${p.id}">
       <td class="col-checkbox"><span class="checkbox ${p.aktiv ? 'checked' : ''}" data-toggle="positionen" data-id="${p.id}"></span></td>
       <td>
-        <div>${escapeHtml(p.bezeichnung)}</div>
+        <div>${escapeHtml(p.bezeichnung)}${zeitBadge(p)}</div>
         ${p.kommentar ? `<span class="note-i" data-note="${escapeHtml(p.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
       </td>
       <td><span class="cat-badge cat-${p.kategorie}">${p.kategorie}</span></td>
@@ -2500,11 +2511,11 @@ function renderVersicherungen() {
     return;
   }
   const rowHtml = v => `
-    <tr class="${v.aktiv ? '' : 'inactive in-section'}" data-id="${v.id}">
+    <tr class="${gilt(v) ? '' : v.aktiv && !vorbei(v) ? 'inactive' : 'inactive in-section'}" data-id="${v.id}">
       <td class="col-checkbox"><span class="checkbox ${v.aktiv ? 'checked' : ''}" data-toggle="versicherungen" data-id="${v.id}"></span></td>
       <td><strong>${escapeHtml(v.versicherer)}</strong></td>
       <td>
-        <div>${/^https:\/\//.test(v.unterlagen || '') ? `<a href="${escapeHtml(v.unterlagen)}" target="_blank" rel="noopener" title="Unterlagen im Drive öffnen" style="color: var(--accent); text-decoration: underline; text-underline-offset: 2px;">${escapeHtml(v.bezeichnung)}</a>` : escapeHtml(v.bezeichnung)}</div>
+        <div>${/^https:\/\//.test(v.unterlagen || '') ? `<a href="${escapeHtml(v.unterlagen)}" target="_blank" rel="noopener" title="Unterlagen im Drive öffnen" style="color: var(--accent); text-decoration: underline; text-underline-offset: 2px;">${escapeHtml(v.bezeichnung)}</a>` : escapeHtml(v.bezeichnung)}${zeitBadge(v)}</div>
         ${v.vertragsnummer ? `<div class="mono" style="font-size: 0.7rem; color: var(--ink-soft); margin-top: 0.15rem;">${escapeHtml(v.vertragsnummer)}</div>` : ''}
         ${v.kommentar ? `<span class="note-i" data-note="${escapeHtml(v.kommentar)}" role="button" aria-label="Kommentar anzeigen">i</span>` : ''}
         ${(v.offen || '').trim() ? `<div><span class="open-badge" title="${escapeHtml(v.offen)}">offen</span></div>` : ''}
@@ -2520,8 +2531,8 @@ function renderVersicherungen() {
       </td>
     </tr>
   `;
-  const aktive = items.filter(v => v.aktiv);
-  const beendet = items.filter(v => !v.aktiv);
+  const aktive = items.filter(v => v.aktiv && !vorbei(v));
+  const beendet = items.filter(v => !v.aktiv || vorbei(v));
   const open = showInactive.versicherungen || Boolean(q);
   let html = aktive.map(rowHtml).join('');
   if (beendet.length) {
@@ -2707,6 +2718,8 @@ function getFieldConfigs() {
         { name: 'zielkonto', label: 'Zielkonto (wo geht das Geld hin)', type: 'select', options: kontoOptions(false), default: GIRO },
         { name: 'betrag', label: 'Betrag (€)', type: 'number', step: '0.01', required: true, paired: true },
         { name: 'proJahr', label: 'Frequenz (pro Jahr)', type: 'select', options: FREQUENZEN, default: 12, paired: true },
+        { name: 'ab', label: 'Gültig ab (leer = schon immer)', type: 'date', paired: true },
+        { name: 'bis', label: 'Gültig bis (leer = unbefristet)', type: 'date', paired: true },
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
     },
@@ -2720,6 +2733,8 @@ function getFieldConfigs() {
         { name: 'zielkonto', label: 'Zielkonto (wohin fließt es — leer = extern)', type: 'select', options: kontoOptions(true), default: '', paired: true },
         { name: 'betrag', label: 'Betrag (€)', type: 'number', step: '0.01', required: true, paired: true },
         { name: 'proJahr', label: 'Frequenz', type: 'select', options: FREQUENZEN, default: 12, paired: true },
+        { name: 'ab', label: 'Gültig ab (leer = schon immer)', type: 'date', paired: true },
+        { name: 'bis', label: 'Gültig bis (leer = unbefristet)', type: 'date', paired: true },
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
     },
@@ -2739,6 +2754,8 @@ function getFieldConfigs() {
         { name: 'unterlagen', label: 'Unterlagen (Link zum Drive-Ordner)', type: 'text', placeholder: 'https://drive.google.com/…' },
         { name: 'offen', label: 'Offener Punkt', type: 'text', paired: true, placeholder: 'z.B. Bestätigung fehlt' },
         { name: 'offenBis', label: 'Fällig bis', type: 'date', paired: true },
+        { name: 'ab', label: 'Gültig ab (leer = schon immer)', type: 'date', paired: true },
+        { name: 'bis', label: 'Gültig bis (leer = unbefristet)', type: 'date', paired: true },
         { name: 'kommentar', label: 'Kommentar', type: 'text', placeholder: 'optional' },
       ],
     },
@@ -3224,7 +3241,7 @@ async function exportToExcel() {
   // ─── Einnahmen sheet ───
   const einHeaders = ['Aktiv', 'Bezeichnung', 'Betrag', 'Pro Jahr', 'Monatlich', 'Zielkonto', 'Kommentar'];
   const einAoA = [einHeaders, ...state.einnahmen.map(e => [
-    e.aktiv ? 'ja' : 'nein', e.bezeichnung, Number(e.betrag) || 0, Number(e.proJahr) || 0,
+    gilt(e) ? 'ja' : 'nein', e.bezeichnung, Number(e.betrag) || 0, Number(e.proJahr) || 0,
     null, e.zielkonto || '', e.kommentar || '',
   ])];
   const wsEin = XLSX.utils.aoa_to_sheet(einAoA);
@@ -3249,7 +3266,7 @@ async function exportToExcel() {
   // ─── Ausgaben sheet ───
   const posHeaders = ['Aktiv', 'Bezeichnung', 'Kategorie', 'Quellkonto', 'Zielkonto', 'Betrag', 'Pro Jahr', 'Monatlich', 'Kommentar'];
   const posAoA = [posHeaders, ...state.positionen.map(p => [
-    p.aktiv ? 'ja' : 'nein', p.bezeichnung, p.kategorie, p.quellkonto || '', p.zielkonto || '',
+    gilt(p) ? 'ja' : 'nein', p.bezeichnung, p.kategorie, p.quellkonto || '', p.zielkonto || '',
     Number(p.betrag) || 0, Number(p.proJahr) || 0, null, p.kommentar || '',
   ])];
   const wsPos = XLSX.utils.aoa_to_sheet(posAoA);
@@ -3273,7 +3290,7 @@ async function exportToExcel() {
   // ─── Versicherungen sheet ───
   const versHeaders = ['Aktiv', 'Versicherer', 'Bezeichnung', 'Vertragsnummer', 'VN', 'VP', 'Kapitalbildend', 'Quellkonto', 'Beitrag', 'Pro Jahr', 'Monatlich', 'Kommentar'];
   const versAoA = [versHeaders, ...state.versicherungen.map(v => [
-    v.aktiv ? 'ja' : 'nein', v.versicherer, v.bezeichnung, v.vertragsnummer || '',
+    gilt(v) ? 'ja' : 'nein', v.versicherer, v.bezeichnung, v.vertragsnummer || '',
     v.vn || '', v.vp || '', v.kapitalbildend ? 'ja' : 'nein', v.quellkonto || '',
     Number(v.betrag) || 0, Number(v.proJahr) || 0, null, v.kommentar || '',
   ])];
@@ -4337,7 +4354,7 @@ tryPassAuthGate();
 
 // ─────────────  VERSION / UPDATE-HINWEIS  ─────────────
 // Bei jedem Deploy erhöhen, und dieselbe Nummer unten bei kredit.js?v=… eintragen.
-const APP_VERSION = '2026-12-22.2';
+const APP_VERSION = '2026-12-23.1';
 let lastUpdateCheck = 0;
 async function checkForUpdate() {
   if (!/^https?:$/.test(location.protocol) || Date.now() - lastUpdateCheck < 60000) return;
@@ -4483,6 +4500,7 @@ document.getElementById('banner-conflict-keep-btn').addEventListener('click', as
 render();
 </script>
 <script src="kredit.js?v=2026-12-21.3"></script>
-<script src="extras.js?v=2026-12-22.2"></script>
+<script src="extras.js?v=2026-12-23.1"></script>
+<script src="plus.js?v=2026-12-23.1"></script>
 </body>
 </html>

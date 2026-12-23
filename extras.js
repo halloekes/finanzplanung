@@ -59,6 +59,8 @@
 .x-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
 .x-form input, .x-form select { font: inherit; font-size: 0.82rem; padding: 0.4rem 0.55rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); min-width: 0; }
 .x-form input[name="name"] { flex: 2 1 10rem; } .x-form input[name="notiz"] { flex: 1 1 100%; order: 9; } .x-form input[name="zweck"] { flex: 1 1 9rem; } .x-form input[name="wert"] { flex: 1 1 6rem; }
+.x-table .note-i { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; margin-left: 0.3rem; vertical-align: middle; border: 1px solid var(--line-strong); border-radius: 50%; font-family: Georgia, serif; font-style: italic; font-size: 0.72rem; line-height: 1; color: var(--ink-muted); background: var(--bg-elevated); cursor: pointer; user-select: none; }
+.x-table .note-i:hover, .x-table .note-i.open { color: var(--ink); border-color: var(--ink-muted); }
 .x-del { border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: 0.9rem; }
 .x-grows { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.6rem 1rem; margin: 0.8rem 0; }
 .x-grow { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.84rem; }
@@ -77,7 +79,7 @@
 .x-table tr.x-grp td { font-weight: 700; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); }
 .x-chip.kind { color: var(--gold); border-color: var(--gold); }
 .x-table tr.x-grp2 td { font-weight: 600; color: var(--gold); border-top: 1px solid var(--line-strong); }
-@media (min-width: 721px) { .tab-bar { gap: 0.15rem; } .tab-btn { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 0.8rem; } }
+@media (min-width: 721px) { .tab-bar { gap: 0; } .tab-btn { padding-left: 0.36rem; padding-right: 0.36rem; font-size: 0.72rem; } }
 .x-help p, .x-help li { font-size: 0.9rem; line-height: 1.55; } .x-help ol, .x-help ul { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; } .x-help li { margin-bottom: 0.35rem; } .x-help .x-btn { margin-left: 0.3rem; }
 .x-toggle { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; margin: 0 0 0.9rem; cursor: pointer; }
 .x-inh { font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.1rem 0.4rem; background: var(--bg-elevated); cursor: pointer; }
@@ -134,6 +136,20 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     c.className = 'tab-content'; c.dataset.content = 'guthaben'; c.id = 'x-guthaben';
     tabsSec.insertBefore(c, tabsSec.querySelector('.tab-content'));
   }
+  // Tabs, deren Inhalt plus.js füllt. Sie entstehen schon hier, damit die gespeicherte Reihenfolge der Leiste sie kennt.
+  [['abgleich', 'Abgleich', '<path d="M4 7h11"/><path d="M4 12h7"/><path d="M4 17h7"/><path d="M14 16l2.5 2.5L21 13"/>'],
+   ['ausblick', 'Rente', '<path d="M4 19h16"/><path d="M5 15l4-4 4 3 6-8"/><path d="M15 6h4v4"/>'],
+   ['notfall', 'Notfall', '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8"/><path d="M8 12h8"/>']].forEach(x => {
+    if (!bar || !tabsSec || document.querySelector('.tab-btn[data-tab="' + x[0] + '"]')) return;
+    if (typeof NAV_ICONS !== 'undefined') { NAV_ICONS[x[0]] = x[2]; NAV_SHORT[x[0]] = x[1]; }
+    const b = document.createElement('button');
+    b.className = 'tab-btn'; b.dataset.tab = x[0];
+    b.innerHTML = (typeof navSvg === 'function' ? navSvg(x[0]) : '') + x[1];
+    bar.appendChild(b);
+    const c = document.createElement('div');
+    c.className = 'tab-content'; c.dataset.content = x[0]; c.id = 'x-' + x[0];
+    tabsSec.appendChild(c);
+  });
   if (bar && tabsSec && !document.querySelector('.tab-btn[data-tab="hilfe"]')) {
     if (typeof NAV_ICONS !== 'undefined') { NAV_ICONS.hilfe = '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="16.6" r="0.6"/>'; NAV_SHORT.hilfe = 'Anleitung'; }
     const b = document.createElement('button');
@@ -212,6 +228,11 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (k.kr) { const p = state.kredit && state.kredit.params, f = KRRATE[k.id]; return p && f && Number(p[f]) > 0 ? Number(p[f]) : 0; }
     return Number(k.sparrate) > 0 ? Number(k.sparrate) : 0;
   }
+  // Frühere Sparraten: g.raten[Konto] = [{ bis: 'JJJJ-MM', rate }], geschrieben bei jeder Änderung.
+  // So rechnet der Verlauf ältere Monate mit der Rate, die damals galt.
+  function rateIn(k, m) { const h = ((G().raten || {})[k.id] || []).slice().sort((a, b) => a.bis < b.bis ? -1 : 1).find(x => x.bis >= m); return h ? Number(h.rate) || 0 : rateOf(k); }
+  function rateMerken(k) { const g = G(), cur = ym(new Date()); if (!g.raten || typeof g.raten !== 'object') g.raten = {}; const l = g.raten[k.id] = g.raten[k.id] || []; if (!l.some(x => x.bis === cur)) l.push({ bis: cur, rate: rateOf(k) }); }
+  function summeRaten(k, von, bis) { let s = 0; for (let i = mIdx(von) + 1; i <= mIdx(bis); i++) s += rateIn(k, Math.floor(i / 12) + '-' + pad(i % 12 + 1)); return s; }
   // Gewinn seit Start: je Konto ein fester Startwert (eingezahlt bis einschließlich Monat eingezahltBis),
   // danach kommt jeden Monat die Sparrate dazu. Ändert sich die Sparrate, schreibt die App den Startwert
   // auf den laufenden Monat fort. So bleibt die Rendite erhalten, auch wenn die Bank sie nach einem Umbau neu ab null rechnet.
@@ -236,11 +257,14 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   function zweckSummen(ks) {
     return zwecke(ks).map(z => { const list = ks.filter(k => zweckOf(k) === z);
       const stand = list.reduce((a, k) => { const l = letzter(k); return a + (l ? (k.typ === 'Schuld' ? -l.wert : l.wert) : 0); }, 0), rate = list.reduce((a, k) => a + rateOf(k), 0);
-      return '<p class="x-sub" style="margin:0.25rem 0 0"><b>' + esc(z) + ':</b> ' + fmtEur(stand) + ' in ' + list.length + (list.length === 1 ? ' Konto' : ' Konten') + ' · Sparpläne ' + fmtEur(rate) + ' pro Monat</p>'; }).join('');
+      if (!stand && !rate) return '';
+      return '<p class="x-sub" style="margin:0.25rem 0 0"><b>' + esc(z) + ':</b> ' + fmtEur(stand) + ' in ' + list.length + (list.length === 1 ? ' Konto' : ' Konten') + (rate ? ' · Sparpläne ' + fmtEur(rate) + ' pro Monat' : '') + '</p>'; }).join('');
   }
   function rateSumText() { const ks = konten(), sum = k => ks.filter(k).reduce((a, x) => a + rateOf(x), 0); return 'Sparpläne gesamt: ' + fmtEur(sum(() => true)) + ' pro Monat · Eltern ' + fmtEur(sum(x => !istKind(inh(x)))) + ' · Kinder ' + fmtEur(sum(x => istKind(inh(x)))); }
   function krStaende() { const k = state.kredit; return k && Array.isArray(k.staende) ? k.staende : []; }
   function krName(k) { const n = G().krNamen; return (n && typeof n[k[0]] === 'string' && n[k[0]].trim()) || k[1]; }
+  // Schnittstelle für plus.js
+  window.CF = { konten, letzter, wertIn, monate, inh, istKind, zweckOf, rateOf, summeRaten, einzahlungen, kpis, G, krStaende, numDe: v => numDe(v), mIdx: m => mIdx(m), esc, eur0, pct, mmY, ym, ymd, pad, ls, MONATE_LANG, readOnly: () => readOnly };
   window.kontoName = key => { const k = KR.find(x => x[3] === key); return k ? krName(k) : ''; };
   function konten() {
     const g = G(), ki = g.krInhaber || {}, ord = Array.isArray(g.reihenfolge) ? g.reihenfolge : [];
@@ -281,7 +305,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   const snapKeys = { einnahmen: 'Einnahme', positionen: 'Ausgabe', versicherungen: 'Versicherung', abos: 'Abo' };
   function snapshot() {
     const o = {};
-    Object.keys(snapKeys).forEach(k => { o[k] = {}; (state[k] || []).forEach(it => { o[k][it.id] = { n: (it.versicherer ? it.versicherer + ' ' : '') + (it.bezeichnung || ''), b: Number(it.betrag) || 0, p: Number(it.proJahr) || 0, a: !!it.aktiv }; }); });
+    Object.keys(snapKeys).forEach(k => { o[k] = {}; (state[k] || []).forEach(it => { o[k][it.id] = { n: (it.versicherer ? it.versicherer + ' ' : '') + (it.bezeichnung || ''), b: Number(it.betrag) || 0, p: Number(it.proJahr) || 0, a: !!it.aktiv, ab: it.ab || '', bis: it.bis || '' }; }); });
     o.staende = (state.kredit && state.kredit.staende ? state.kredit.staende.length : 0);
     return o;
   }
@@ -296,6 +320,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
         if (x.b !== y.b) out.push(t + ' · ' + y.n + ': Betrag ' + fmtEur(x.b) + ' → ' + fmtEur(y.b));
         if (x.p !== y.p) out.push(t + ' · ' + y.n + ': ' + freqLabel(x.p) + ' → ' + freqLabel(y.p));
         if (x.a !== y.a) out.push(t + ' · ' + y.n + ': ' + (y.a ? 'wieder aktiv' : 'beendet / inaktiv'));
+        if (x.ab !== y.ab) out.push(t + ' · ' + y.n + ': gültig ab ' + (y.ab ? fmtDateDe(y.ab) : 'sofort'));
+        if (x.bis !== y.bis) out.push(t + ' · ' + y.n + ': gültig bis ' + (y.bis ? fmtDateDe(y.bis) : 'unbefristet'));
         if (x.n !== y.n) out.push(t + ' umbenannt: ' + x.n + ' → ' + y.n);
       });
       Object.keys(a).forEach(id => { if (!b[id]) out.push(t + ' gelöscht: ' + a[id].n); });
@@ -333,6 +359,12 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       if (a.aktiv && typeof aboNaechste === 'function') { const n = aboNaechste(a); const d = n instanceof Date ? ymd(n) : (typeof n === 'string' ? n : ''); if (d && d <= lim) items.push({ d, chip: 'Abo', text: a.bezeichnung + ' verlängert sich (' + fmtEur(Number(a.betrag) || 0) + ')', tab: 'abos' }); }
       if (a.endet && a.endet >= t0 && a.endet <= lim) items.push({ d: a.endet, chip: 'Abo', text: a.bezeichnung + ' läuft aus', tab: 'abos' });
     });
+    [['einnahmen', 'Einnahme'], ['positionen', 'Ausgabe'], ['versicherungen', 'Vertrag']].forEach(x => (state[x[0]] || []).forEach(it => {
+      if (!it.aktiv) return;
+      const n = (it.versicherer ? it.versicherer + ' ' : '') + it.bezeichnung, b = ' (' + fmtEur(Number(it.betrag) || 0) + ', ' + freqLabel(it.proJahr) + ')';
+      if (it.ab && it.ab > t0 && it.ab <= lim) items.push({ d: it.ab, chip: 'Beginnt', text: x[1] + ' ' + n + b, tab: x[0] });
+      if (it.bis && it.bis >= t0 && it.bis <= lim) items.push({ d: it.bis, chip: 'Endet', text: x[1] + ' ' + n + b, tab: x[0] });
+    }));
     const k = state.kredit;
     if (k && k.params && Array.isArray(k.staende)) {
       const tag = Number(k.params.tag) || 20, cur = ym(today);
@@ -345,6 +377,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     }
     (state.freistellungen || []).forEach(f => { const frei = (Number(f.betrag) || 0) - (Number(f.verbraucht) || 0); if (f.art !== 'NV' && Number(f.betrag) > 0 && frei <= 0) items.push({ d: '', chip: 'FSA', text: 'Freistellungsauftrag ' + (f.bezeichnung || '') + ' ist ausgeschöpft', tab: 'freistellungen', always: true }); });
     (state.freistellungen || []).forEach(f => { if (f.art !== 'NV' || !/^\d{4}-\d{2}-\d{2}$/.test(f.gueltigBis || '')) return; const b = f.gueltigBis; const d = ymd(new Date(Number(b.slice(0, 4)), Number(b.slice(5, 7)) - 1 - 3, 1)); if (d <= lim) items.push({ d, chip: 'NV', text: 'NV-Bescheinigung ' + (f.inhaber || '') + ' läuft am ' + b.slice(8) + '.' + b.slice(5, 7) + '.' + b.slice(0, 4) + ' ab – beim Finanzamt neu beantragen und an die ' + (f.bezeichnung || 'Bank') + ' schicken', tab: 'freistellungen', link: NV_ANTRAG_URL, linkText: 'Antragsformular' }); });
+    const abg = state.abgleich && state.abgleich.letzter;
+    if (abg && /^\d{4}-\d{2}-\d{2}$/.test(abg.bis || '')) { const d = ymd(new Date(Number(abg.bis.slice(0, 4)), Number(abg.bis.slice(5, 7)) - 1 + 3, Number(abg.bis.slice(8)))); if (d <= lim) items.push({ d, chip: 'Abgleich', text: 'Kontoumsätze mit der App abgleichen', tab: 'abgleich' }); }
     return items.filter(i => i.always || (i.d && i.d <= lim)).sort((a, b) => (a.d || '9999') < (b.d || '9999') ? -1 : 1).map(i => Object.assign(i, { late: i.d && i.d < t0 }));
   }
   const NV_ANTRAG_URL = 'https://www.formulare-bfinv.de/ffw/form/display.do?%24context=7A5A6A4BB0BE99DC8A68';
@@ -361,7 +395,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const months = Array.from({ length: 12 }, () => ({ extra: 0, items: [] }));
     let base = 0, unknown = 0; const unk = [];
     const add = (it, label, monat) => {
-      if (!it.aktiv) return;
+      if (!gilt(it)) return;
       const pj = Number(it.proJahr) || 0, b = Number(it.betrag) || 0;
       if (pj >= 12) { base += b * pj / 12; return; }
       if (!pj) return;
@@ -403,7 +437,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   const COVER = [['BU', /berufsunf|\bbu\b/i], ['Risikoleben', /risiko-?\s?leben/i], ['Haftpflicht', /haftpflicht/i], ['Unfall', /unfall/i], ['Reisekranken', /reisekranken/i], ['Zahn', /zahn/i], ['Krankentagegeld', /krankentagegeld|\bktg\b/i], ['Altersvorsorge', /rente|rürup|ruerup|\bbav\b|altersvorsorge|lebensversicherung|bauspar/i]];
   const NOPERSON = /^(Auto|Alle|Familie|Haus|Kfz|Und|Wandelbots|Gmbh)$/i;
   function renderCover() {
-    const act = (state.versicherungen || []).filter(v => v.aktiv), set = [];
+    const act = (state.versicherungen || []).filter(gilt), set = [];
     act.filter(v => COVER.some(c => c[1].test(v.bezeichnung || ''))).forEach(v => String(v.vp || '').split(/[^A-Za-zÄÖÜäöüß]+/).forEach(n => { if (/^[A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !NOPERSON.test(n) && !set.includes(n)) set.push(n); }));
     if (!set.length) return '';
     const covers = (v, p) => /\balle\b|familie/i.test(v.vp || '') || new RegExp('(^|[^A-Za-zÄÖÜäöüß])' + p + '([^A-Za-zÄÖÜäöüß]|$)').test(v.vp || '');
@@ -440,7 +474,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
 
   // ───────── Tab „Anleitung“ ─────────
   // Bei jeder Funktionsänderung mitpflegen: HILFE_STAND und die Texte unten.
-  const HILFE_STAND = '22.12.2026';
+  const HILFE_STAND = '23.12.2026';
   function renderHilfe() {
     const el = $('x-hilfe'); if (!el) return;
     const n = k => esc(window.kontoName(k)), tag = state.kredit && state.kredit.params && state.kredit.params.tag ? state.kredit.params.tag : 20;
@@ -449,12 +483,17 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     el.innerHTML =
       card('So funktioniert die App', '<p>Hier steht, was bei uns wann zu tun ist und wo es eingetragen wird. Die App speichert jede Änderung von selbst in unserer gemeinsamen Datei in Google Drive. Oben rechts steht dann „gerade gesichert“.</p><p class="x-sub" style="margin:0">Stand der Anleitung: ' + HILFE_STAND + ' · App-Version ' + esc(typeof APP_VERSION === 'string' ? APP_VERSION : '') + '</p>') +
       card('Einmal im Monat, ab dem ' + tag + '.', '<ol><li>Tab <b>Guthaben</b> öffnen. ' + go('guthaben', 'Zu Guthaben') + '</li><li>Unter „Monatsstand eintragen“ den aktuellen Wert jedes Kontos eintippen, so wie er in der jeweiligen Bank-App steht. Leere Felder behalten den letzten Wert.</li><li>' + n('cash') + ', ' + n('tr') + ' und ' + n('ing') + ' immer zusammen eintragen. Sie speisen die Kreditablösung.</li><li>„Stand speichern“ drücken. Der Überblick und die Kreditablösung rechnen sofort neu.</li></ol><p>Vertippt? Im Verlauf unten auf den Monat klicken, Wert korrigieren, noch einmal speichern.</p>') +
-      card('Wenn sich etwas ändert', '<ul><li><b>Gehalt, Kindergeld, neue Einnahme:</b> Tab Einnahmen, Zeile bearbeiten oder neu anlegen.</li><li><b>Neue oder geänderte Ausgabe, Sparplan, Rücklage:</b> Tab Ausgaben &amp; Sparen.</li><li><b>Abo abgeschlossen oder gekündigt:</b> Tab Abos, mit Verlängerungsdatum.</li><li><b>Sparplan eines Depots geändert:</b> Tab Guthaben, in der Konten-Tabelle die Sparrate in der Zeile ändern. Die Spalte „Gewinn seit Start“ rechnet ab dann mit der neuen Rate weiter.</li><li><b>Depot umgeschichtet</b> (alles verkauft und neu gekauft, die Bank zeigt die Rendite neu ab null): nichts tun. „Gewinn seit Start“ im Tab Guthaben rechnet mit dem eingetragenen Startwert weiter. Nur bei einer einmaligen Ein- oder Auszahlung über den Stift „Eingezahlt bisher“ neu setzen.</li><li><b>Neues Konto oder Depot:</b> Tab Guthaben, unter der Konten-Tabelle anlegen und zuordnen (Eltern, Martin, Maria, Pippa, Lina).</li><li><b>Einmalige größere Ein- oder Auszahlung geplant</b> (Bonus, Steuererstattung): Tab Kreditablösung, „Geplante Ein- und Auszahlungen“. Ist das Geld schon da, reicht der nächste Monatsstand.</li></ul>') +
+      card('Wenn sich etwas ändert', '<ul><li><b>Gehalt, Kindergeld, neue Einnahme:</b> Tab Einnahmen, Zeile bearbeiten oder neu anlegen.</li><li><b>Neue oder geänderte Ausgabe, Sparplan, Rücklage:</b> Tab Ausgaben &amp; Sparen.</li><li><b>Etwas ändert sich erst später</b> (neuer Handyvertrag ab Januar, Gehalt ab März): Beim alten Eintrag „Gültig bis“ setzen, den neuen mit „Gültig ab“ anlegen. Die App schaltet am Stichtag selbst um und zeigt den Wechsel vorher unter „Was steht an“.</li><li><b>Abo abgeschlossen oder gekündigt:</b> Tab Abos, mit Verlängerungsdatum.</li><li><b>Sparplan eines Depots geändert:</b> Tab Guthaben, in der Konten-Tabelle die Sparrate in der Zeile ändern. Die Spalte „Gewinn seit Start“ rechnet ab dann mit der neuen Rate weiter.</li><li><b>Depot umgeschichtet</b> (alles verkauft und neu gekauft, die Bank zeigt die Rendite neu ab null): nichts tun. „Gewinn seit Start“ im Tab Guthaben rechnet mit dem eingetragenen Startwert weiter. Nur bei einer einmaligen Ein- oder Auszahlung über den Stift „Eingezahlt bisher“ neu setzen.</li><li><b>Neues Konto oder Depot:</b> Tab Guthaben, unter der Konten-Tabelle anlegen und zuordnen (Eltern, Martin, Maria, Pippa, Lina).</li><li><b>Einmalige größere Ein- oder Auszahlung geplant</b> (Bonus, Steuererstattung): Tab Kreditablösung, „Geplante Ein- und Auszahlungen“. Ist das Geld schon da, reicht der nächste Monatsstand.</li></ul>') +
       card('Wenn Post von einer Versicherung kommt', '<ol><li>Brief scannen und in Google Drive in den Ordner „1_Scans“ legen.</li><li>Martin schreibt Claude „neuer Scan“. Claude benennt das Dokument, sortiert es in den Vertragsordner, trägt Änderungen im Tab Versicherungen ein und bereitet eine Mail an unseren Berater vor.</li><li>Der Name jeder Versicherung im Tab Versicherungen ist ein Link zum Ordner mit allen Unterlagen.</li></ol>') +
+      card('Einmal im Quartal: Abgleich mit dem Konto', '<ol><li>Bei der ING am Laptop einloggen, Girokonto öffnen, Umsätze der letzten drei Monate als CSV exportieren. Dasselbe fürs Extrakonto mit den Quartals- und Jahresausgaben, bei Bedarf auch bei bunq.</li><li>Tab <b>Abgleich</b> öffnen und die Dateien auswählen.' + go('abgleich', 'Zum Abgleich') + '</li><li>Die App zeigt, was fehlt, was einen anderen Betrag hat und was sie nicht kennt. Mit einem Klick den neuen Betrag übernehmen oder eine Buchung zuordnen. Zuordnungen merkt sie sich.</li></ol><p>Die Umsätze selbst bleiben im Browser und werden nirgends gespeichert.</p>') +
+      card('Im Notfall', '<p>Der Tab <b>Notfall</b> zeigt auf einer Seite, was zuerst zu tun ist, wen man anruft und welche Konten und Verträge es gibt. Er füllt sich aus der App und ist damit immer aktuell. Über „Drucken“ entsteht ein PDF oder Papier.' + go('notfall', 'Zum Notfall-Blatt') + '</p>') +
       card('Einmal im Jahr', '<ul><li><b>Dezember:</b> Freistellungsaufträge fürs nächste Jahr prüfen (Tab Freistellungsaufträge) und bis 15.12. die Verlustbescheinigung bei den Banken im Blick haben.</li><li><b>NV-Bescheinigungen der Kinder</b> (ING, gültig bis Ende 2028): Statt eines Freistellungsauftrags über 1.000 € liegt bei der ING für Pippa und Lina je eine Nichtveranlagungsbescheinigung vom Finanzamt vor. Damit werden ihre Kapitalerträge dort ganz ohne Steuerabzug ausgezahlt. Rund drei Monate vor Ablauf erscheint ein Hinweis unter „Was steht an“: dann beim Finanzamt Dresden-Nord neu beantragen (<a href="' + NV_ANTRAG_URL + '" target="_blank" rel="noopener">Antragsformular</a>) und an die ING schicken. Die PDFs liegen in Drive unter Finanzen/ING.</li><li><b>Januar:</b> Jahresbeiträge und Standmitteilungen der Versicherungen kommen. Wie oben über „neuer Scan“.</li><li>Im Überblick zeigt der Jahreskalender, in welchen Monaten Jahres- und Quartalszahlungen anfallen.</li></ul>') +
       card('Was ist wo', '<div class="x-scroll"><table class="x-table"><tbody>' + [
         ['Überblick', 'Kennzahlen, Jahreskalender, Vermögen von Eltern und Kindern, Absicherung pro Person, Änderungsprotokoll. Der Schalter „Hauskredite einrechnen“ blendet die Kredite ein oder aus.'],
-        ['Guthaben', 'Monatsstände aller Konten und Depots, Sparraten, Gewinn seit Start, Zuordnung und Reihenfolge der Konten.'],
+        ['Guthaben', 'Monatsstände aller Konten und Depots, Sparraten, Gewinn seit Start, Zuordnung und Reihenfolge der Konten. Dazu je Konto ein Graph der Entwicklung mit und ohne Einzahlungen und der Notgroschen in Monaten. Ein kleines i neben dem Namen zeigt eine Notiz.'],
+        ['Abgleich', 'Vergleicht den Export der Bank mit der App.'],
+        ['Rente', 'Hochrechnung von Vermögen und Renten bis zum Ruhestand, mit drei Renditen. Die Annahmen stehen darunter und lassen sich ändern.'],
+        ['Notfall', 'Alles Wichtige auf einer druckbaren Seite.'],
         ['Einnahmen', 'Alles, was monatlich oder jährlich reinkommt.'],
         ['Ausgaben & Sparen', 'Fixkosten, Lebenshaltung, Sparpläne und Rücklagen.'],
         ['Versicherungen', 'Alle Verträge mit Beitrag, offenen Punkten und Link zu den Unterlagen. Beendete Verträge stehen unten eingeklappt.'],
@@ -495,12 +534,12 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   function bewegung(k, bis, vor) {
     const w = letzter(k, bis), p = vor ? letzter(k, vor) : null;
     if (!w || !p || w.monat <= vor || !(p.wert > 0)) return null;
-    let zu = rateOf(k) * (mIdx(w.monat) - mIdx(p.monat));
+    let zu = summeRaten(k, p.monat, w.monat);
     if (k.kr === 'tr' || k.kr === 'ing') krStaende().forEach(x => { if (x.monat > p.monat && x.monat <= w.monat) zu += Number(k.kr === 'tr' ? x.kaufTr : x.kaufIng) || 0; });
     return { ges: w.wert / p.wert - 1, markt: /^(Cash|Schuld|Immobilie|Sonstiges)$/.test(k.typ) ? null : (w.wert - p.wert - zu) / p.wert };
   }
   function verlaufHtml(ks, ms, sel) {
-    const kopf = '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten; abgeschlossene Quartale und Jahre lassen sich aufklappen. Unter jedem Wert steht die Veränderung zum vorherigen Stand, dahinter „Markt“: dieselbe Veränderung ohne Sparrate und Depotkäufe. Gerechnet wird mit der heute hinterlegten Sparrate; bei Cash-Konten gibt es keine Markt-Zahl. Graue Werte sind fortgeschrieben.</p>';
+    const kopf = '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten; abgeschlossene Quartale und Jahre lassen sich aufklappen. Unter jedem Wert steht die Veränderung zum vorherigen Stand, dahinter „Markt“: dieselbe Veränderung ohne Sparrate und Depotkäufe. Gerechnet wird mit der Sparrate, die im jeweiligen Monat hinterlegt war; bei Cash-Konten gibt es keine Markt-Zahl. Graue Werte sind fortgeschrieben.</p>';
     if (!ms.length) return kopf + '<p class="x-muted">Noch keine Stände.</p></div>';
     const vorOf = m => { const i = ms.indexOf(m); return i > 0 ? ms[i - 1] : null; };
     const cell = (k, bis, vor, start) => { const l = letzter(k, bis); if (!l) return '<td class="num x-carry">–</td>';
@@ -537,7 +576,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const ked = gKEdit ? ks.find(k => k.id === gKEdit) : null;
     if (!ked) gKEdit = null;
     el.innerHTML =
-      gKpis(ks, last, prevM) +
+      gKpis(ks, last, prevM) + '<div data-x-notgroschen="1"></div>' +
       '<div class="x-card"><h3 class="x-h">Monatsstand eintragen</h3><p class="x-sub">Einmal im Monat die aktuellen Stände eintragen. Leere Felder bleiben beim letzten bekannten Wert. Die drei Konten mit dem Vermerk „Kreditablösung“ landen automatisch dort und müssen zusammen eingetragen werden. Für einen älteren Monat den Monat umstellen oder unten im Verlauf anklicken.</p>' +
       '<form id="x-gform" class="x-edit"><label class="x-gmon">Monat <input type="month" name="monat" value="' + esc(m) + '"></label>' +
       '<div class="x-grows">' + ks.map(row).join('') + '</div>' +
@@ -546,13 +585,14 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       '<button class="x-btn dark" type="submit">Stand ' + mmY(m) + ' speichern</button></form></div>' +
       '<div class="x-card"><h3 class="x-h">Konten</h3><p class="x-sub">Hier legst du fest, welche Guthaben du führst und wem sie zugeordnet sind. Pippa und Lina zählen im Überblick als Kinder, alles andere als Eltern. Die Zuordnung änderst du direkt in der Zeile, die Reihenfolge durch Ziehen der Zeile oder mit den Pfeilen; sie gilt genauso für „Monatsstand eintragen“, den Verlauf und den Überblick. Die Sparrate tippst du direkt in die Zeile; bei den Konten der Kreditablösung ist es derselbe Wert wie dort in den Einstellungen. Über den Stift änderst du Name, Art, Zweck, Notiz und „Eingezahlt bisher“. „Gewinn seit Start“ ist der letzte Stand minus alles, was eingezahlt wurde: einmal den bisher eingezahlten Betrag mit Monat eintragen (z.B. den Einstandswert aus der Bank-App), danach zählt die App jeden Monat die Sparrate dazu. So bleibt die Rendite auch dann sichtbar, wenn die Bank sie nach einem Umbau des Depots neu ab null rechnet. Konten mit demselben Zweck, zum Beispiel Altersvorsorge, werden unter der Tabelle zusammengezählt. Ein geänderter Name gilt sofort überall in der App, auch in der Kreditablösung.</p>' +
       '<div class="x-scroll"><table class="x-table"><thead><tr><th></th><th>Konto</th><th>Zuordnung</th><th>Art</th><th class="num">Sparplan / Monat</th><th class="num">Letzter Stand</th><th></th><th class="num" title="Letzter Stand minus alles, was eingezahlt wurde">Gewinn seit Start</th><th></th><th>Zweck</th></tr></thead><tbody>' +
-      ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + (k.notiz ? '<span class="x-cell-sub" style="max-width:38rem">' + esc(k.notiz) + '</span>' : '') + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (k.kr && !KRRATE[k.id] ? '<span class="x-muted" title="Die Einzahlung pro Quartal steht in den Einstellungen der Kreditablösung">–</span>' : '<input class="x-rate" type="text" inputmode="decimal" data-x-krate="' + esc(k.id) + '" value="' + (rateOf(k) ? inDe(rateOf(k)) : '') + '" placeholder="–" title="Monatliche Sparrate in €"' + (k.kr && !(state.kredit && state.kredit.params) ? ' disabled' : '') + '>') + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td class="num">' + startCell(k) + '</td><td>' +
+      ks.map((k, i) => { const l = letzter(k); return '<tr draggable="true" data-x-krow="' + esc(k.id) + '"><td style="white-space:nowrap"><span class="x-grip x-edit" title="Ziehen, um die Reihenfolge zu ändern">⠿</span><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="nach oben">▲</button><button type="button" class="x-del x-edit" data-x-kmove="' + esc(k.id) + '" data-dir="1"' + (i === ks.length - 1 ? ' disabled' : '') + ' title="nach unten">▼</button></td><td>' + esc(k.name) + (k.notiz ? ' <span class="note-i" data-note="' + esc(k.notiz) + '" role="button" aria-label="Notiz anzeigen">i</span>' : '') + '</td><td><select class="x-inh x-edit' + (istKind(inh(k)) ? ' kind' : '') + '" data-x-kinh="' + esc(k.id) + '" title="Zuordnung ändern">' + INHABER.map(t => '<option' + (inh(k) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td><td class="x-muted">' + esc(k.typ) + '</td><td class="num">' + (k.kr && !KRRATE[k.id] ? '<span class="x-muted" title="Die Einzahlung pro Quartal steht in den Einstellungen der Kreditablösung">–</span>' : '<input class="x-rate" type="text" inputmode="decimal" data-x-krate="' + esc(k.id) + '" value="' + (rateOf(k) ? inDe(rateOf(k)) : '') + '" placeholder="–" title="Monatliche Sparrate in €"' + (k.kr && !(state.kredit && state.kredit.params) ? ' disabled' : '') + '>') + '</td><td class="num">' + (l ? fmtEur(l.wert) : '–') + '</td><td class="x-muted">' + (l ? mmY(l.monat) : '') + '</td><td class="num">' + startCell(k) + '</td><td>' +
         (k.kr ? '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Umbenennen">✎</button>' : '<button type="button" class="x-del x-edit" data-x-kedit="' + esc(k.id) + '" title="Name, Zuordnung und Art ändern">✎</button><button type="button" class="x-del x-edit" data-x-kdel="' + esc(k.id) + '" title="Konto mit allen Ständen löschen">✕</button>') + '</td><td class="x-muted" style="white-space:nowrap">' + esc(zweckOf(k)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="x-sub" id="x-ratesum" style="margin:0.6rem 0 0">' + rateSumText() + '</p>' + zweckSummen(ks) + '<form class="x-form x-edit" id="x-kform"><input name="name" placeholder="Neues Konto, z.B. Scalable grow grow grow" required value="' + (ked ? esc(ked.name) : '') + '"><select name="inhaber" title="Zuordnung">' + INHABER.map(t => '<option' + (ked && inh(ked) === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><select name="typ" title="Art"' + (ked && ked.kr ? ' disabled' : '') + '>' + TYPEN.map(t => '<option' + (ked && ked.typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="x-btn dark" type="submit">' + (ked ? 'Speichern' : 'Konto anlegen') + '</button><input name="zweck" list="x-zwecke" placeholder="Zweck, z.B. Altersvorsorge" value="' + (ked ? esc(zweckOf(ked)) : '') + '"' + (ked && ked.kr ? ' disabled' : '') + '><datalist id="x-zwecke">' + zwecke(ks).map(z => '<option value="' + esc(z) + '">').join('') + '</datalist><input name="notiz" placeholder="Notiz, z.B. Vertragsnummer, Zins, Fristen" value="' + (ked && ked.notiz ? esc(ked.notiz) : '') + '"' + (ked && ked.kr ? ' disabled' : '') + '>' +
         '<input name="eingezahlt" inputmode="decimal" placeholder="Eingezahlt bisher, €" title="Alles, was bis einschließlich des Monats rechts eingezahlt wurde, z.B. der Einstandswert aus der Bank-App. Leer lassen, wenn unbekannt." value="' + (ked && ked.eingezahlt != null ? inDe(ked.eingezahlt) : '') + '"' + (ked && ked.kr ? ' disabled' : '') + '>' +
         '<label class="x-gmon">bis einschl. <input type="month" name="eingezahltBis" value="' + esc((ked && ked.eingezahltBis) || ym(new Date())) + '"' + (ked && ked.kr ? ' disabled' : '') + '></label>' +
         (ked ? '<button class="x-btn" type="button" data-x-kcancel="1">Abbrechen</button>' : '') + '</form></div>' +
-      verlaufHtml(ks, ms, m);
+      '<div id="x-graphen"></div>' + verlaufHtml(ks, ms, m);
+    if (window.PLUS) { window.PLUS.notgroschen(); window.PLUS.graphen(); }
   }
   function saveGuthaben(form) {
     const el = form.elements, m = el.namedItem('monat').value, ks = konten(), vals = {};
@@ -627,7 +667,8 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   // ───────── Rendern ─────────
   function renderCockpit() {
     const el = $('x-cockpit'); if (!el) return;
-    el.innerHTML = '<div class="x-mobonly">' + up.innerHTML.replace('style="margin-bottom:0"', '') + '</div>' + renderKpis() + renderCalendar() + renderVermoegen() + renderCover() + renderLog() + renderModes();
+    el.innerHTML = '<div class="x-mobonly">' + up.innerHTML.replace('style="margin-bottom:0"', '') + '</div>' + renderKpis() + '<div data-x-notgroschen="1"></div>' + renderCalendar() + renderVermoegen() + renderCover() + renderLog() + renderModes();
+    if (window.PLUS) window.PLUS.notgroschen();
   }
   function renderExtras() {
     if (state !== lastRef && !simBackup) { lastRef = state; lastSnap = snapshot(); }
@@ -680,6 +721,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       const id = t.dataset.xKrate, g = G(), v = numDe(t.value), n = v === null ? 0 : v;
       if (!(n >= 0)) { showToast('Bitte einen Betrag ab 0 eintragen'); return; }
       pushHistory();
+      { const rk = konten().find(x => x.id === id); if (rk && rateOf(rk) !== n) rateMerken(rk); }
       if (KRRATE[id]) { if (state.kredit && state.kredit.params) state.kredit.params[KRRATE[id]] = n; }
       else { const k = g.konten.find(x => x.id === id); if (k) {
         const cur = ym(new Date()), e = einzahlungen(k, cur);
