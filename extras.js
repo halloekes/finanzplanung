@@ -23,7 +23,15 @@
 #x-upcoming { margin-top: 1.5rem; }
 /* Am Handy steht „Was steht an“ nicht über allen Tabs, sondern oben im Überblick. */
 @media (max-width: 720px) { #x-upcoming { display: none; } }
-@media (min-width: 721px) { .x-mobonly { display: none; } }
+@media (min-width: 721px) { .x-mobonly { display: none; } .x-vmob { display: none; } }
+@media (max-width: 720px) { .x-vdesk { display: none; } }
+.x-vnav { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0; }
+.x-vnav .x-btn { width: 2.75rem; height: 2.75rem; padding: 0; font-size: 1.3rem; line-height: 1; } .x-vnav .x-btn:disabled { opacity: 0.3; }
+.x-vnav select { flex: 1; height: 2.75rem; font: inherit; font-size: 1rem; font-weight: 600; text-align: center; text-align-last: center; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--ink); }
+.x-vlist { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.x-vlist li { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.55rem 0; border-top: 1px solid var(--line); font-size: 0.88rem; }
+.x-vlist .n { min-width: 0; } .x-vlist .w { flex: none; text-align: right; font-family: 'JetBrains Mono', monospace; } .x-vlist .w.x-carry { color: var(--ink-soft); }
+.x-vlist li.g { font-weight: 700; background: var(--bg-subtle); margin-top: 0.5rem; padding-left: 0.6rem; padding-right: 0.6rem; border-radius: 6px; border-top: 0; } .x-vlist li.s { font-weight: 700; font-size: 1.02rem; border-top: 0; }
 .x-card { background: var(--bg-elevated); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; margin-bottom: 1.1rem; }
 .x-h { font-family: 'Fraunces', Georgia, serif; font-size: 1.15rem; font-weight: 600; margin: 0 0 0.2rem; }
 .x-sub { font-size: 0.78rem; color: var(--ink-soft); margin: 0 0 0.8rem; }
@@ -513,7 +521,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       card('Einmal im Jahr', '<ul><li><b>Dezember:</b> Freistellungsaufträge fürs nächste Jahr prüfen (Tab Freistellungsaufträge) und bis 15.12. die Verlustbescheinigung bei den Banken im Blick haben.</li><li><b>NV-Bescheinigungen der Kinder</b> (ING, gültig bis Ende 2028): Statt eines Freistellungsauftrags über 1.000 € liegt bei der ING für Pippa und Lina je eine Nichtveranlagungsbescheinigung vom Finanzamt vor. Damit werden ihre Kapitalerträge dort ganz ohne Steuerabzug ausgezahlt. Rund drei Monate vor Ablauf erscheint ein Hinweis unter „Was steht an“: dann beim Finanzamt Dresden-Nord neu beantragen (<a href="' + NV_ANTRAG_URL + '" target="_blank" rel="noopener">Antragsformular</a>) und an die ING schicken. Die PDFs liegen in Drive unter Finanzen/ING.</li><li><b>Januar:</b> Jahresbeiträge und Standmitteilungen der Versicherungen kommen. Wie oben über „neuer Scan“.</li><li>Im Überblick zeigt der Jahreskalender, in welchen Monaten Jahres- und Quartalszahlungen anfallen.</li></ul>') +
       card('Was ist wo', '<div class="x-scroll"><table class="x-table"><tbody>' + [
         ['Überblick', 'Kennzahlen, Jahreskalender, Vermögen von Eltern und Kindern, Absicherung pro Person, Änderungsprotokoll. Der Schalter „Hauskredite einrechnen“ blendet die Kredite ein oder aus.'],
-        ['Guthaben', 'Monatsstände aller Konten und Depots, Sparraten, Gewinn seit Start, Zuordnung und Reihenfolge der Konten. Dazu je Konto ein Graph der Entwicklung mit und ohne Einzahlungen. Girokonto und bunq-Konten stehen nur als Liste darunter, weil sich ihr Stand täglich ändert. Ein kleines i neben dem Namen zeigt eine Notiz.'],
+        ['Guthaben', 'Monatsstände aller Konten und Depots, Sparraten, Gewinn seit Start, Zuordnung und Reihenfolge der Konten. Dazu je Konto ein Graph mit dem Wert in Euro und einer mit der Rendite in Prozent, also ohne Einzahlungen. Gestrichelt heißt: für diese Zeit fehlen Monatswerte. Girokonto und bunq-Konten stehen nur als Liste darunter, weil sich ihr Stand täglich ändert. Ein kleines i neben dem Namen zeigt eine Notiz.'],
         ['Abgleich', 'Vergleicht den Export der Bank mit der App.'],
         ['Rente', 'Hochrechnung von Vermögen und Renten bis zum Ruhestand, mit drei Renditen. Die Annahmen stehen darunter und lassen sich ändern.'],
         ['Notfall', 'Alles Wichtige auf einer druckbaren Seite.'],
@@ -551,6 +559,17 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   }
   // Verlauf: laufendes Quartal monatsweise, abgeschlossene Quartale und Jahre als aufklappbare Zeile.
   // Unter jedem Wert die Veränderung zum vorherigen Stand: gesamt und „Markt“ ohne Sparraten und Depotkäufe.
+  // Am Handy statt der breiten Tabelle: ein Monat auf einmal, Konten untereinander, blättern mit Pfeilen.
+  let gVm = null;
+  function verlaufMobil(ks, ms) {
+    const m = ms.indexOf(gVm) >= 0 ? gVm : ms[ms.length - 1], i = ms.indexOf(m), vor = i > 0 ? ms[i - 1] : null;
+    const zeile = k => { const l = letzter(k, m); if (!l) return ''; const carry = l.monat < m, b = carry ? null : bewegung(k, m, vor);
+      return '<li><span class="n">' + esc(k.name) + '</span><span class="w' + (carry ? ' x-carry' : '') + '">' + (k.typ === 'Schuld' ? '−' : '') + fmtEur(l.wert) + '<span class="x-pct">' + (carry ? 'Stand ' + mmY(l.monat) : b ? pz(b.ges) + (b.markt != null ? ' · Markt ' + pz(b.markt) : '') : 'erster Stand') + '</span></span></li>'; };
+    const gruppe = (titel, f) => { const list = ks.filter(k => f(inh(k)) && letzter(k, m)); if (!list.length) return ''; const sum = list.reduce((a, k) => a + (k.typ === 'Schuld' ? -1 : 1) * letzter(k, m).wert, 0); return '<li class="g"><span class="n">' + titel + '</span><span class="w">' + fmtEur(sum) + '</span></li>' + list.map(zeile).join(''); };
+    return '<div class="x-vmob"><div class="x-vnav"><button type="button" class="x-btn" data-x-vm="' + (vor || '') + '"' + (vor ? '' : ' disabled') + ' aria-label="Monat davor">‹</button><select data-x-vmsel="1" aria-label="Monat">' + ms.slice().reverse().map(x => '<option value="' + x + '"' + (x === m ? ' selected' : '') + '>' + mmY(x) + '</option>').join('') + '</select><button type="button" class="x-btn" data-x-vm="' + (ms[i + 1] || '') + '"' + (ms[i + 1] ? '' : ' disabled') + ' aria-label="Monat danach">›</button></div>' +
+      '<ul class="x-vlist"><li class="s"><span class="n">Summe</span><span class="w">' + fmtEur(summeGuthaben(m)) + '</span></li>' + gruppe('Maria und Martin', x => !istKind(x)) + gruppe('Pippa', x => x === 'Pippa') + gruppe('Lina', x => x === 'Lina') + '</ul>' +
+      '<button type="button" class="x-btn x-edit" style="margin-top:0.8rem" data-x-gmon="' + m + '">' + mmY(m) + ' bearbeiten</button></div>';
+  }
   const gOpen = {};
   const mIdx = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1;
   const pz = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1).replace('.', ',') + ' %';
@@ -562,7 +581,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     return { ges: w.wert / p.wert - 1, markt: /^(Cash|Schuld|Immobilie|Sonstiges)$/.test(k.typ) ? null : (w.wert - p.wert - zu) / p.wert };
   }
   function verlaufHtml(ks, ms, sel) {
-    const kopf = '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten; abgeschlossene Quartale und Jahre lassen sich aufklappen. Unter jedem Wert steht die Veränderung zum vorherigen Stand, dahinter „Markt“: dieselbe Veränderung ohne Sparrate und Depotkäufe. Gerechnet wird mit der Sparrate, die im jeweiligen Monat hinterlegt war; bei Cash-Konten gibt es keine Markt-Zahl. Graue Werte sind fortgeschrieben.</p>';
+    const kopf = '<div class="x-card"><h3 class="x-h">Verlauf</h3><p class="x-sub x-vmob">Klein darunter: Veränderung zum vorherigen Stand. „Markt“ ist dieselbe Zahl ohne Einzahlungen.</p><p class="x-sub x-vdesk">Ein Klick auf einen Monat lädt ihn oben zum Bearbeiten; abgeschlossene Quartale und Jahre lassen sich aufklappen. Unter jedem Wert steht die Veränderung zum vorherigen Stand, dahinter „Markt“: dieselbe Veränderung ohne Sparrate und Depotkäufe. Gerechnet wird mit der Sparrate, die im jeweiligen Monat hinterlegt war; bei Cash-Konten gibt es keine Markt-Zahl. Graue Werte sind fortgeschrieben.</p>';
     if (!ms.length) return kopf + '<p class="x-muted">Noch keine Stände.</p></div>';
     const vorOf = m => { const i = ms.indexOf(m); return i > 0 ? ms[i - 1] : null; };
     const cell = (k, bis, vor, start) => { const l = letzter(k, bis); if (!l) return '<td class="num x-carry">–</td>';
@@ -584,7 +603,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       if (y === cy) qs.forEach(q => { body += q === cq ? years[y][q].slice().reverse().map(mo => mon(mo, 0)).join('') : quarter(q, 0); });
       else { const all = qs.slice().reverse().reduce((a, q) => a.concat(years[y][q]), []); body += grp(y, 'Jahr ' + y, all, 0) + (gOpen[y] ? qs.map(q => quarter(q, 1)).join('') : ''); }
     });
-    return kopf + '<div class="x-scroll"><table class="x-table x-vl"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' + body + '</tbody></table></div></div>';
+    return kopf + verlaufMobil(ks, ms) + '<div class="x-scroll x-vdesk"><table class="x-table x-vl"><thead><tr><th>Monat</th>' + ks.map(k => '<th class="num">' + esc(k.name) + '</th>').join('') + '<th class="num">Eltern</th><th class="num">Kinder</th><th class="num">Summe</th></tr></thead><tbody>' + body + '</tbody></table></div></div>';
   }
   function renderGuthaben() {
     const el = $('x-guthaben'); if (!el) return;
@@ -714,6 +733,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (t === ropill) { readOnly = false; ls.set('cf-readonly', '0'); render(); return; }
     const gq = t.closest && t.closest('[data-x-gq]');
     if (gq) { gOpen[gq.dataset.xGq] = !gOpen[gq.dataset.xGq]; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); return; }
+    if (t.dataset && t.dataset.xVm) { gVm = t.dataset.xVm; renderGuthaben(); return; }
     const gm = t.closest && t.closest('[data-x-gmon]');
     if (gm) { gMonth = gm.dataset.xGmon; if (document.activeElement) document.activeElement.blur(); renderGuthaben(); const f = $('x-gform'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (t.dataset && t.dataset.xKmove) {
@@ -757,6 +777,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       const rs = $('x-ratesum'); if (rs) rs.textContent = rateSumText();
       return;
     }
+    if (t && t.dataset && t.dataset.xVmsel) { gVm = t.value; t.blur(); renderGuthaben(); return; }
     if (t && t.dataset && t.dataset.xKinh) {
       const id = t.dataset.xKinh, g = G();
       pushHistory();

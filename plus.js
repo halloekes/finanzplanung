@@ -41,6 +41,7 @@ body.x-readonly .p-edit { display: none !important; }
 
   // ───────── Liniengrafik (SVG) mit Fadenkreuz ─────────
   const charts = {}; let cId = 0;
+  const pz = v => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
   function linie(serien, opt) {
     opt = opt || {};
     const W = opt.w || 340, H = opt.h || 170, L = 56, R = opt.r || 10, T = 10, B = 22;
@@ -50,9 +51,9 @@ body.x-readonly .p-edit { display: none !important; }
     const roh = (hi - lo || Math.abs(hi) * 0.1 || 1) / 3, p10 = Math.pow(10, Math.floor(Math.log10(roh))), step = [1, 2, 2.5, 5, 10].map(f => f * p10).find(v => v >= roh);
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi = lo + step;
     const x0 = xs[0], x1 = xs[xs.length - 1], X = x => L + (W - L - R) * (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)), Y = y => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
-    const kurz = v => v && hi >= 1e6 ? (v / 1e6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Mio' : step < 1000 ? (v / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' T' : Math.round(v / 100) / 10 % 1 ? (v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' T' : Math.round(v / 1000).toLocaleString('de-DE') + ' T';
+    const kurz = opt.pct ? (v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' %') : v => v && hi >= 1e6 ? (v / 1e6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' Mio' : step < 1000 ? (v / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' T' : Math.round(v / 100) / 10 % 1 ? (v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' T' : Math.round(v / 1000).toLocaleString('de-DE') + ' T';
     let g = '';
-    for (let v = lo; v <= hi + step / 2; v += step) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#e8e2d8"/><text x="' + (L - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end">' + kurz(v) + '</text>';
+    for (let v = lo; v <= hi + step / 2; v += step) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="' + (opt.pct && Math.abs(v) < step / 1e6 ? '#a8a29e' : '#e8e2d8') + '"/><text x="' + (L - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end">' + kurz(v) + '</text>';
     const xl = opt.jahre ? (i => String(Math.floor(i / 12))) : (i => mmY(iM(i)));
     g += '<text x="' + X(x0) + '" y="' + (H - 6) + '" text-anchor="start">' + xl(x0) + '</text>' + (x1 !== x0 ? '<text x="' + X(x1) + '" y="' + (H - 6) + '" text-anchor="end">' + xl(x1) + '</text>' : '');
     const seg = (a, b, s, d) => '<path d="M' + X(a.x).toFixed(1) + ' ' + Y(a.y).toFixed(1) + 'L' + X(b.x).toFixed(1) + ' ' + Y(b.y).toFixed(1) + '" stroke="' + s.farbe + '" stroke-width="2" stroke-linecap="round" fill="none"' + (d ? ' stroke-dasharray="3 5"' : '') + '/>';
@@ -60,7 +61,7 @@ body.x-readonly .p-edit { display: none !important; }
       for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i]; if (a.y != null && b.y != null) g += seg(a, b, s, b.luecke || s.dash); }
       const l = s.pts.filter(p => p.y != null).pop(); if (l) { g += '<circle cx="' + X(l.x).toFixed(1) + '" cy="' + Y(l.y).toFixed(1) + '" r="4" fill="' + s.farbe + '" stroke="#fff" stroke-width="2"/>'; if (s.label) g += '<text x="' + (X(l.x) + 9).toFixed(1) + '" y="' + (Y(l.y) + 3).toFixed(1) + '">' + esc(s.label) + '</text>'; }
     });
-    const id = 'c' + (++cId); charts[id] = { serien, xs, X, xl: i => opt.jahre ? 'Ende ' + Math.floor(i / 12) : mmY(iM(i)), W };
+    const id = 'c' + (++cId); charts[id] = { serien, xs, X, xl: i => opt.jahre ? 'Ende ' + Math.floor(i / 12) : mmY(iM(i)), W, fmt: opt.pct ? pz : eur0 };
     return '<svg class="p-svg" data-p-chart="' + id + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opt.titel || 'Verlauf') + '">' + g + '<line class="p-x" y1="' + T + '" y2="' + (H - B) + '" stroke="#6b6660" stroke-width="1" visibility="hidden"/></svg>';
   }
   const tip = document.createElement('div'); tip.id = 'p-tip'; tip.hidden = true; document.body.appendChild(tip);
@@ -73,7 +74,7 @@ body.x-readonly .p-edit { display: none !important; }
     const r = s.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * c.W, x = c.xs.reduce((a, b) => Math.abs(c.X(b) - mx) < Math.abs(c.X(a) - mx) ? b : a);
     const h = s.querySelector('.p-x'); h.setAttribute('x1', c.X(x)); h.setAttribute('x2', c.X(x)); h.setAttribute('visibility', 'visible'); tipSvg = s;
     tip.textContent = ''; const k = document.createElement('div'); k.textContent = c.xl(x); tip.appendChild(k);
-    c.serien.forEach(q => { const p = q.pts.find(y => y.x === x); if (!p || p.y == null) return; const d = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'), n = document.createElement('span'); i.style.color = q.farbe; b.textContent = eur0(p.y); n.textContent = q.name; d.append(i, b, n); tip.appendChild(d); });
+    c.serien.forEach(q => { const p = q.pts.find(y => y.x === x); if (!p || p.y == null) return; const d = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'), n = document.createElement('span'); i.style.color = q.farbe; b.textContent = c.fmt(p.y); n.textContent = q.name; d.append(i, b, n); tip.appendChild(d); });
     tip.hidden = false; tip.style.left = Math.max(6, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 6)) + 'px'; tip.style.top = Math.max(6, e.clientY - tip.offsetHeight - 12) + 'px';
   };
   document.addEventListener('pointermove', zeig); document.addEventListener('pointerdown', zeig); window.addEventListener('scroll', tipAus, true);
@@ -87,38 +88,41 @@ body.x-readonly .p-edit { display: none !important; }
     CF.monate().forEach(m => { const w = CF.wertIn(k, m); if (w != null) set[m] = { m, w, e: set[m] ? set[m].e : null }; });
     const r = Object.keys(set).sort().map(m => set[m]);
     r.forEach(p => { if (p.e == null) p.e = CF.einzahlungen(k, p.m); });
-    // „ohne Einzahlungen“: erster Stand plus reine Wertveränderung. Ohne bekannte Einzahlungen über eine längere Lücke lässt sie sich nicht fortführen.
-    let ein = 0, offen = false;
+    // Bei den Depots der Kreditablösung steht der bis zum ersten Stand eingezahlte Betrag in deren Einstellungen.
+    const KP = state.kredit && state.kredit.params;
+    if (r.length && KP && r[0].e == null && CF.krStaende().length && r[0].m === CF.krStaende()[0].monat) { const x = k.kr === 'tr' ? KP.trEingezahlt : k.kr === 'ing' ? KP.ingEingezahlt : 0; if (Number(x) > 0) r[0].e = Number(x); }
+    // Rendite ohne Einzahlungen in %: je Zeitraum Wertveränderung minus Einzahlungen, geteilt durch das angelegte Geld, dann verkettet.
+    // Monatlich gilt die Rate als am Monatsanfang eingezahlt, über längere Lücken im Schnitt zur Hälfte.
+    let f = 1, offen = false; const abStart = r.length > 0 && r[0].e > 0;
+    if (abStart) f = r[0].w / r[0].e;
     r.forEach((p, i) => {
-      if (!i) { p.o = p.w; return; }
-      const v = r[i - 1], n = mIdx(p.m) - mIdx(v.m);
-      p.luecke = n > 3;
-      let zu = null;
-      if (p.e != null && v.e != null) zu = p.e - v.e;
-      else if (n <= 3) { zu = CF.summeRaten(k, v.m, p.m); if (k.kr === 'tr' || k.kr === 'ing') CF.krStaende().forEach(x => { if (x.monat === p.m) zu += Number(k.kr === 'tr' ? x.kaufTr : x.kaufIng) || 0; }); }
-      if (zu == null) offen = true;
-      p.o = offen ? null : v.o + p.w - v.w - zu;
-      if (!offen) ein += zu;
+      if (i) {
+        const v = r[i - 1], n = mIdx(p.m) - mIdx(v.m);
+        p.luecke = n > 3;
+        let zu = null;
+        if (i > 1 || !k.kr) { if (p.e != null && v.e != null) zu = p.e - v.e; }
+        if (zu == null && n <= 3) { zu = CF.summeRaten(k, v.m, p.m); if (k.kr === 'tr' || k.kr === 'ing') CF.krStaende().forEach(x => { if (x.monat === p.m) zu += Number(k.kr === 'tr' ? x.kaufTr : x.kaufIng) || 0; }); }
+        const basis = zu == null ? 0 : v.w + (n > 1 ? zu / 2 : zu);
+        if (zu == null || !(basis > 0)) offen = true; else f *= 1 + (p.w - v.w - zu) / basis;
+      }
+      p.o = offen ? null : (f - 1) * 100;
     });
-    return { r, ein, offen };
+    return { r, offen, abStart };
   }
   function graphen() {
     const el = $('x-graphen'); if (!el) return;
     const mit = [], ohne = [];
     CF.konten().forEach(k => { const x = reihe(k); (x.r.length > 1 ? mit : ohne).push({ k, x }); });
     const karte = ({ k, x }) => {
-      const p = x.r.map(q => ({ x: mIdx(q.m), y: q.w, luecke: q.luecke })), l = x.r[x.r.length - 1], letztO = x.r.filter(q => q.o != null).pop();
-      const bargeld = k.id === 'kr_cash' || (k.typ === 'Cash' && !CF.rateOf(k)), s = [{ name: 'mit Einzahlungen', farbe: FARBE.wert, pts: p }];
-      if (!bargeld) s.push({ name: 'ohne Einzahlungen', farbe: FARBE.ohne, pts: x.r.map(q => ({ x: mIdx(q.m), y: q.o, luecke: q.luecke })) });
-      const g = letztO && !bargeld ? letztO.o - x.r[0].w : null;
-      return '<div class="p-chart"><h4>' + esc(k.name) + '</h4><p class="z">' + fmtEur(l.w) + ' im ' + mmY(l.m) + (g == null ? '' : ' · Wertveränderung ' + (g >= 0 ? '+' : '−') + eur0(Math.abs(g)) + ' seit ' + mmY(x.r[0].m) + (x.offen ? ' bis ' + mmY(letztO.m) : '')) + '</p>' +
-        linie(s, { titel: 'Entwicklung ' + k.name }) +
-        (x.offen && !bargeld && !k.kr ? '<p class="z">Gestrichelt: keine Stände dazwischen. Die Linie „ohne Einzahlungen“ endet, weil die Einzahlungen danach fehlen. <button type="button" class="x-btn p-edit" data-x-kedit="' + esc(k.id) + '">„Eingezahlt bisher“ eintragen</button></p>' : '') + '</div>';
+      const pts = f => x.r.map(q => ({ x: mIdx(q.m), y: q[f], luecke: q.luecke })), l = x.r[x.r.length - 1], lo = x.r.filter(q => q.o != null).pop(), bargeld = k.id === 'kr_cash' || k.typ === 'Cash' || /\bcash\b/i.test(k.name), gew = l.e != null ? l.w - l.e : null;
+      return '<div class="p-chart"><h4>' + esc(k.name) + '</h4><p class="z"><b>Wert:</b> ' + fmtEur(l.w) + ' im ' + mmY(l.m) + (gew != null && !bargeld ? ', davon ' + (gew >= 0 ? '+' : '−') + eur0(Math.abs(gew)) + ' Gewinn' : '') + '</p>' + linie([{ name: 'Wert mit Einzahlungen', farbe: FARBE.wert, pts: pts('w') }], { titel: 'Wert ' + k.name, h: 150 }) +
+        (bargeld ? '' : '<p class="z" style="margin-top:0.5rem"><b>Rendite ohne Einzahlungen:</b> ' + pz(lo.o) + (x.abStart ? ' seit Start' : ' seit ' + mmY(x.r[0].m)) + (x.offen ? ' bis ' + mmY(lo.m) : '') + '</p>' + linie([{ name: 'Rendite ohne Einzahlungen', farbe: FARBE.ohne, pts: pts('o') }], { titel: 'Rendite ' + k.name, h: 130, pct: true, null0: true })) +
+        (x.r.some(q => q.luecke) ? '<p class="z">Gestrichelt: Aus dieser Zeit fehlen Monatswerte. Echt sind nur Anfang und Ende.</p>' : '') +
+        (x.offen && !bargeld && !k.kr ? '<p class="z">Die Rendite endet, weil die Einzahlungen danach fehlen. <button type="button" class="x-btn p-edit" data-x-kedit="' + esc(k.id) + '">„Eingezahlt bisher“ eintragen</button></p>' : '') + '</div>';
     };
     const offenDet = el.querySelector('details') && el.querySelector('details').open;
     if (tippt(el)) return;
-    el.innerHTML = '<div class="x-card"><h3 class="x-h">Entwicklung je Konto</h3><p class="x-sub">„Mit Einzahlungen“ ist der Kontostand. „Ohne Einzahlungen“ beginnt beim selben Wert und zeigt nur, was der Markt dazugetan oder weggenommen hat. Der Abstand der beiden Linien ist das eingezahlte Geld.</p>' +
-      '<div class="p-leg"><span><i style="color:' + FARBE.wert + '"></i>mit Einzahlungen</span><span><i style="color:' + FARBE.ohne + '"></i>ohne Einzahlungen</span></div>' +
+    el.innerHTML = '<div class="x-card"><h3 class="x-h">Entwicklung je Konto</h3><p class="x-sub">Oben der Wert in Euro mit allen Einzahlungen. Darunter die Rendite in Prozent: nur das, was der Markt gebracht hat, nach Gebühren. Neue Einzahlungen verändern sie nicht.</p>' +
       (mit.length ? '<div class="p-charts">' + mit.map(karte).join('') + '</div>' : '') +
       (ohne.length ? '<p class="x-sub" style="margin:1.1rem 0 0">Noch kein Graph, weil es erst höchstens einen Stand gibt: ' + ohne.map(o => esc(o.k.name)).join(', ') + '.</p>' : '') +
       '<details class="p-det p-edit"' + (offenDet ? ' open' : '') + '><summary>Ältere Stände nachtragen</summary><p class="x-sub" style="margin:0.6rem 0">Eine Zeile je Monat: Monat, Wert und, falls bekannt, alles bis dahin Eingezahlte. Beispiel: <b>06/2025; 41.200; 38.100</b>. Die Werte erscheinen nur in den Graphen, nicht im Verlauf und nicht in den Summen.</p>' +
