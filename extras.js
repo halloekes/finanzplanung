@@ -31,6 +31,13 @@
 .x-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
 .x-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; padding: 0.5rem 0; border-top: 1px solid var(--line); font-size: 0.86rem; cursor: pointer; }
 .x-list li:first-child { border-top: 0; }
+.x-txt { flex: 1 1 14rem; min-width: 0; }
+.x-haken { flex: none; align-self: flex-start; position: relative; width: 1.25rem; height: 1.25rem; padding: 0; border: 1.5px solid var(--line-strong); border-radius: 6px; background: var(--bg-elevated); cursor: pointer; }
+.x-haken::before { content: ''; position: absolute; inset: -0.6rem; }
+.x-haken::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: var(--accent); opacity: 0; }
+.x-haken:hover { border-color: var(--accent); } .x-haken:hover::after { opacity: 0.35; }
+.x-haken.an { background: var(--accent); border-color: var(--accent); } .x-haken.an::after { opacity: 1; color: #fff; }
+.x-list li.x-fertig .x-txt { text-decoration: line-through; color: var(--ink-muted); }
 .x-date { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--ink-muted); min-width: 5.2rem; }
 .x-date.late { color: var(--warning); font-weight: 700; }
 .x-chip { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.02rem 0.45rem; white-space: nowrap; }
@@ -354,7 +361,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const t0 = ymd(today), lim = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60));
     const items = [];
-    (state.versicherungen || []).forEach(v => { if ((v.offen || '').trim()) items.push({ d: v.offenBis || '', chip: 'Offen', text: v.versicherer + ' · ' + v.bezeichnung + ': ' + v.offen, tab: 'versicherungen', always: true }); });
+    (state.versicherungen || []).forEach(v => { if ((v.offen || '').trim()) items.push({ d: v.offenBis || '', chip: 'Offen', text: v.versicherer + ' · ' + v.bezeichnung + ': ' + v.offen, tab: 'versicherungen', always: true, vid: v.id }); });
     (state.abos || []).forEach(a => {
       if (a.aktiv && typeof aboNaechste === 'function') { const n = aboNaechste(a); const d = n instanceof Date ? ymd(n) : (typeof n === 'string' ? n : ''); if (d && d <= lim) items.push({ d, chip: 'Abo', text: a.bezeichnung + ' verlängert sich (' + fmtEur(Number(a.betrag) || 0) + ')', tab: 'abos' }); }
       if (a.endet && a.endet >= t0 && a.endet <= lim) items.push({ d: a.endet, chip: 'Abo', text: a.bezeichnung + ' läuft aus', tab: 'abos' });
@@ -382,11 +389,27 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     return items.filter(i => i.always || (i.d && i.d <= lim)).sort((a, b) => (a.d || '9999') < (b.d || '9999') ? -1 : 1).map(i => Object.assign(i, { late: i.d && i.d < t0 }));
   }
   const NV_ANTRAG_URL = 'https://www.formulare-bfinv.de/ffw/form/display.do?%24context=7A5A6A4BB0BE99DC8A68';
+  // Abhaken: state.erledigt[Schlüssel] = Datum. Der Schlüssel enthält den Termin, deshalb kommt ein Punkt
+  // beim nächsten Mal (nächste Verlängerung, nächster Monatsstand) von selbst wieder.
+  // Offene Punkte aus Versicherungen wandern beim Abhaken wie bisher mit Datum in den Kommentar des Vertrags.
+  let zeigErledigt = false;
+  const doneKey = i => [i.chip, i.d || String(new Date().getFullYear()), i.text.replace(/ \([^()]*€[^()]*\)$/, '')].join('|');
+  function setErledigt(key, an) {
+    pushHistory();
+    if (!state.erledigt || typeof state.erledigt !== 'object') state.erledigt = {};
+    const alt = new Date(); alt.setMonth(alt.getMonth() - 15);
+    Object.keys(state.erledigt).forEach(k => { if (state.erledigt[k] < ymd(alt)) delete state.erledigt[k]; });
+    if (an) state.erledigt[key] = ymd(new Date()); else delete state.erledigt[key];
+    saveState(); render();
+    showToast(an ? 'Erledigt' : 'Wieder offen');
+  }
   function renderUpcoming() {
-    const it = upcoming();
-    up.innerHTML = '<div class="x-card" style="margin-bottom:0"><div class="x-eyebrow">Was steht an · nächste 60 Tage</div>' + (it.length ?
-      '<ul class="x-list">' + it.map(i => '<li data-x-go="' + i.tab + '"><span class="x-date' + (i.late ? ' late' : '') + '">' + (i.d ? fmtDateDe(i.d) : 'ohne Termin') + '</span><span class="x-chip">' + i.chip + '</span><span>' + esc(i.text) + (i.link ? ' · <a href="' + esc(i.link) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + esc(i.linkText || 'Link') + ' ↗</a>' : '') + '</span></li>').join('') + '</ul>' :
-      '<div class="x-sub" style="margin:0.5rem 0 0">Nichts fällig.</div>') + '</div>';
+    const alle = upcoming().map(i => Object.assign(i, { key: doneKey(i) })), erl = state.erledigt || {};
+    const fertig = alle.filter(i => !i.vid && erl[i.key]), it = alle.filter(i => i.vid || !erl[i.key]);
+    const haken = (i, an) => '<button type="button" class="x-haken x-edit' + (an ? ' an' : '') + '" ' + (i.vid ? 'data-open-done="' + esc(i.vid) + '"' : 'data-x-done="' + esc(i.key) + '" data-an="' + (an ? 0 : 1) + '"') + ' title="' + (an ? 'Wieder öffnen' : 'Als erledigt abhaken') + '" aria-label="' + esc((an ? 'Wieder öffnen: ' : 'Erledigt: ') + i.text) + '"></button>';
+    const zeile = (i, an) => '<li data-x-go="' + i.tab + '"' + (an ? ' class="x-fertig"' : '') + '>' + haken(i, an) + '<span class="x-date' + (i.late && !an ? ' late' : '') + '">' + (i.d ? fmtDateDe(i.d) : 'ohne Termin') + '</span><span class="x-chip">' + i.chip + '</span><span class="x-txt">' + esc(i.text) + (i.link ? ' · <a href="' + esc(i.link) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + esc(i.linkText || 'Link') + ' ↗</a>' : '') + '</span></li>';
+    up.innerHTML = '<div class="x-card" style="margin-bottom:0"><div class="x-eyebrow">Was steht an · nächste 60 Tage</div>' + (it.length ? '<ul class="x-list">' + it.map(i => zeile(i, false)).join('') + '</ul>' : '<div class="x-sub" style="margin:0.5rem 0 0">' + (fertig.length ? 'Alles erledigt.' : 'Nichts fällig.') + '</div>') +
+      (fertig.length ? '<button type="button" class="x-btn" style="margin-top:0.7rem" data-x-zeigfertig="1">' + (zeigErledigt ? 'Erledigte ausblenden' : fertig.length + ' erledigt · anzeigen') + '</button>' + (zeigErledigt ? '<ul class="x-list">' + fertig.map(i => zeile(i, true)).join('') + '</ul>' : '') : '') + '</div>';
   }
 
   // ───────── 2. Jahreskalender ─────────
@@ -502,7 +525,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
         ['Freistellungsaufträge', 'Verteilung des Sparerpauschbetrags auf die Banken, dazu die NV-Bescheinigungen der Kinder mit Gültigkeit. Neue NV-Bescheinigung: „+ Freistellungsauftrag“, Art „NV-Bescheinigung“, Gültig bis eintragen, Betrag leer lassen.'],
         ['Kreditablösung', 'Reicht das Ersparte, um die beiden Hauskredite zum Ende der Zinsbindung abzulösen? Mit Hochrechnung, Szenarien und Rendite der Depots.']
       ].map(r => '<tr><td style="white-space:nowrap"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table></div>') +
-      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste zeigt, was in den nächsten 60 Tagen fällig ist. Am Laptop steht sie oben auf der Seite, am Handy im Überblick. Ein Klick springt zur richtigen Stelle.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Über „Leiste anpassen“ lassen sich die Einträge mit dem Finger an eine andere Stelle ziehen; die Konten im Tab Guthaben über den Griff links in der Zeile. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
+      card('Gut zu wissen', '<ul><li><b>Was steht an:</b> Die Liste zeigt, was in den nächsten 60 Tagen fällig ist. Am Laptop steht sie oben auf der Seite, am Handy im Überblick. Ein Klick auf den Text springt zur richtigen Stelle, das Kästchen davor hakt den Punkt ab. Abgehakte lassen sich darunter wieder einblenden und öffnen. Wiederkehrende Punkte erscheinen zum nächsten Termin von selbst neu. Bei Versicherungen wandert der erledigte Punkt mit Datum in den Kommentar des Vertrags.</li><li><b>Rückgängig:</b> Die Pfeile oben nehmen die letzte Änderung zurück.</li><li><b>Nur ansehen:</b> Im Überblick ganz unten gibt es eine Nur-Lesen-Ansicht, in der nichts verändert werden kann.</li><li><b>Ausprobieren:</b> „Was wäre wenn“ im Überblick rechnet Änderungen durch, ohne sie zu speichern.</li><li><b>Meldung „Konflikt“:</b> Jemand anderes hat gleichzeitig gespeichert. „Neuen Stand laden“ wählen und die eigene Änderung noch einmal machen.</li><li><b>Leiste „Neue Version verfügbar“:</b> antippen, dann lädt die App die aktuelle Fassung.</li><li><b>Handy:</b> Unten stehen vier Bereiche, der Rest unter „Mehr“. Über „Leiste anpassen“ lassen sich die Einträge mit dem Finger an eine andere Stelle ziehen; die Konten im Tab Guthaben über den Griff links in der Zeile. Am Laptop lassen sich die Symbole in der Menüleiste verschieben.</li></ul>');
   }
 
   // ───────── Tab „Guthaben“ ─────────
@@ -679,6 +702,9 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
   // ───────── Bedienung ─────────
   document.body.addEventListener('click', (e) => {
     const t = e.target;
+    const hk = t.closest && t.closest('.x-haken');
+    if (hk) { if (hk.dataset.xDone) setErledigt(hk.dataset.xDone, hk.dataset.an === '1'); return; }
+    if (t.dataset && t.dataset.xZeigfertig) { zeigErledigt = !zeigErledigt; renderUpcoming(); renderCockpit(); return; }
     const go = t.closest && t.closest('[data-x-go]');
     if (go && typeof goTab === 'function') { goTab(go.dataset.xGo); return; }
     const cal = t.closest && t.closest('[data-x-cal]');

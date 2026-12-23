@@ -4354,7 +4354,7 @@ tryPassAuthGate();
 
 // ─────────────  VERSION / UPDATE-HINWEIS  ─────────────
 // Bei jedem Deploy erhöhen, und dieselbe Nummer unten bei kredit.js?v=… eintragen.
-const APP_VERSION = '2026-12-23.2';
+const APP_VERSION = '2026-12-23.3';
 let lastUpdateCheck = 0;
 async function checkForUpdate() {
   if (!/^https?:$/.test(location.protocol) || Date.now() - lastUpdateCheck < 60000) return;
@@ -4500,7 +4500,7 @@ document.getElementById('banner-conflict-keep-btn').addEventListener('click', as
 render();
 </script>
 <script src="kredit.js?v=2026-12-21.3"></script>
-<script src="extras.js?v=2026-12-23.2"></script>
+<script src="extras.js?v=2026-12-23.3"></script>
 <script src="plus.js?v=2026-12-23.2"></script>
 </body>
 </html>
