@@ -435,10 +435,9 @@ function planTable(P, S) {
     let bal = hist ? sb : base;
     for (let m = first; m <= end; m++) {
       const ov = m === b0 ? (kor[key + m] !== undefined ? kor[key + m] : base) : kor[key + m];
-      let dev = null;
-      if (ov !== undefined) { if (m > first) dev = ov - bal; bal = ov; }
+      if (ov !== undefined) bal = ov;
       const z = bal * i, t = rate - z;
-      o[m] = { a: bal, z: z, t: t, e: bal - t, dev: dev };
+      o[m] = { a: bal, z: z, t: t };
       bal -= t;
     }
     return o;
@@ -448,15 +447,14 @@ function planTable(P, S) {
   const d = new Date(), nowM = d.getFullYear() * 12 + d.getMonth();
   const e2 = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const cell = (x, f) => '<td class="kr-num">' + (x ? e2(x[f]) : '–') + '</td>';
-  const dv = x => '<td class="kr-num">' + (x && x.dev !== null && Math.abs(x.dev) >= 0.005 ? (x.dev > 0 ? '+' : '−') + e2(Math.abs(x.dev)) : '') + '</td>';
   let rows = '';
   for (let m = Math.min(G.first, Kl.first); m <= Math.max(eK, eG); m++) {
     const g = G[m], k = Kl[m];
-    rows += '<tr' + (m === nowM ? ' class="kr-cur"' : m === eK || m === eG ? ' class="kr-end"' : '') + '><td>' + mmY(m) + '</td>' + cell(g, 'a') + cell(g, 'z') + cell(g, 't') + cell(g, 'e') + cell(k, 'a') + cell(k, 'z') + cell(k, 't') + cell(k, 'e') +
-      '<td class="kr-num">' + e2((g ? g.a : 0) + (k ? k.a : 0)) + '</td><td class="kr-num">' + e2((g ? g.e : 0) + (k ? k.e : 0)) + '</td>' + dv(g) + dv(k) + '</tr>';
+    rows += '<tr' + (m === nowM ? ' class="kr-cur"' : m === eK || m === eG ? ' class="kr-end"' : '') + '><td>' + mmY(m) + '</td>' + cell(g, 'a') + cell(g, 'z') + cell(g, 't') + cell(k, 'a') + cell(k, 'z') + cell(k, 't') +
+      '<td class="kr-num">' + e2((g ? g.a : 0) + (k ? k.a : 0)) + '</td></tr>';
   }
-  return '<div class="kr-plan"><table class="kr-table" style="min-width:1150px"><thead><tr><th>Monat</th><th>Groß Anfang</th><th>Groß Zins</th><th>Groß Tilgung</th><th>Groß Ende</th><th>Klein Anfang</th><th>Klein Zins</th><th>Klein Tilgung</th><th>Klein Ende</th><th>Gesamt Anfang</th><th>Gesamt Ende</th><th>Abw. groß</th><th>Abw. klein</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<div class="kr-sub" style="margin-top:.6rem">Anfang = Stand am 1. des Monats, Ende = nach der Rate am Monatsende. Nach dem Zinsbindungsende steht der Kredit auf 0 (abgelöst). Der laufende Monat ist grün markiert, die Monate der Zinsbindungsenden gelb. Abweichung = eingetragene Restschuld (erster Stand oder Korrektur) minus bis dahin gerechneter Plan. Negativ heißt mehr getilgt als geplant, positiv weniger.' + (isYm(P.kleinStart) || isYm(P.grossStart) ? '' : ' Für die Jahre vor dem ersten Stand in den Einstellungen Startmonat und Startbetrag der Kredite eintragen.') + '</div>';
+  return '<div class="kr-plan"><table class="kr-table" style="min-width:700px"><thead><tr><th>Monat</th><th>Groß Anfang</th><th>Groß Zins</th><th>Groß Tilgung</th><th>Klein Anfang</th><th>Klein Zins</th><th>Klein Tilgung</th><th>Gesamt Anfang</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="kr-sub" style="margin-top:.6rem">Anfang = Stand am 1. des Monats, vor der Rate. Nach dem Zinsbindungsende steht der Kredit auf 0 (abgelöst). Der laufende Monat ist grün markiert, die Monate der Zinsbindungsenden gelb.' + (isYm(P.kleinStart) || isYm(P.grossStart) ? '' : ' Für die Jahre vor dem ersten Stand in den Einstellungen Startmonat und Startbetrag der Kredite eintragen.') + '</div>';
 }
 
 function renderKredit() {
