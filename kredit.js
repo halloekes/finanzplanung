@@ -355,11 +355,10 @@ function update() {
       return '<tr' + (i === near ? ' class="kr-cur"' : '') + '><td><strong>' + s[0] + '</strong>' + (i === near ? ' <span class="kr-pill" style="background:var(--accent);color:#fff;margin-left:.4rem;white-space:nowrap">aktueller Kurs ' + kursTxt + '</span>' : '') + '</td><td class="kr-num">' + pct(s[1]) + '</td><td class="kr-num">' + eur(x.netK) + '</td><td class="kr-num">' + eur(x.netG) + '</td><td class="kr-num">' + (good ? '+' : '−') + eur(Math.abs(x.ueber)) + '</td><td><span class="kr-pill ' + (good ? 'ok">reicht' : 'bad">Lücke') + '</span></td></tr>'; }).join('') + '</tbody></table>';
 
   const frist = P.bausparerFrist || 0, hasB = P.bausparerBetrag > 0 && isYm(P.bausparerMonat), kb = hasB ? ymi(P.bausparerMonat) - frist : 0;
-  const todo = ['Am ' + tag + '. des Monats: ' + KN('cash') + ', ' + KN('tr') + ' und ' + KN('ing') + ' im Tab Guthaben eintragen.',
-    'Kredit klein sichern, sobald Vermögen netto die aktuelle Restschuld erreicht (' + eur(cur.kNow) + '). Es fehlen noch ' + eur(Math.max(0, cur.kNow - cur.netNow)) + '.',
-    'Dann parken: klein ' + eur(cur.endK - bK) + (bK ? ' nur mit Bausparer (ohne ihn ' + eur(cur.endK) + ')' : '') + ', danach groß ' + eur(cur.endG) + '.'];
-  if (hasB) todo.push('Bausparer: Zuteilung und Bonuszins prüfen. Bei Einsatz bis ' + mmY(kb) + ' kündigen (noch ' + Math.max(0, kb - nowM) + ' Monate).');
-  todo.push('Dezember: Verlustbescheinigung prüfen (bis 15.12.), FSA-Verteilung fürs Folgejahr.');
+  const todo = ['<strong>Am ' + tag + '. des Monats:</strong> ' + KN('cash') + ', ' + KN('tr') + ' und ' + KN('ing') + ' im Tab Guthaben eintragen.',
+    ...todoKredit(cur, gl, bK, nowM)];
+  if (hasB && nowM <= kb) todo.push('<strong>Nur falls ihr den Bausparer für den kleinen Kredit nehmt:</strong> bis ' + mmY(kb) + ' die Auszahlung anstoßen (noch ' + (kb - nowM) + ' Monate). Nicht einfach kündigen, das kann den Bonuszins kosten. Wie das geht, steht im Tab Anleitung unter „Marias Bausparer und der Bonuszins“.');
+  todo.push('<strong>Jedes Jahr im Dezember:</strong> bis 15.12. prüfen, ob ihr eine Verlustbescheinigung braucht, und die Freistellungsaufträge fürs nächste Jahr verteilen.');
   $('kr-cards').innerHTML =
     '<div class="kr-card" style="flex:1 1 260px"><h3 class="kr-h">Kredit klein</h3>' + kv('Restschuld heute', eur(cur.kNow)) + kv('Restschuld am Stichtag', eur(cur.endK)) + kv('Zinsbindungsende', mmY(cur.eK)) + kv('Ablösbar ab', mOr(cur.firstK)) + kv('Spätestens sichern ab', mmY(gl.gK)) + korBox('klein', nowM) + '</div>' +
     '<div class="kr-card" style="flex:1 1 260px"><h3 class="kr-h">Kredit groß</h3>' + kv('Restschuld heute', eur(cur.gNow)) + kv('Restschuld am Stichtag', eur(cur.endG)) + kv('Zinsbindungsende', mmY(cur.eG)) + kv('Beide ablösbar ab', mOr(cur.firstB)) + kv('Spätestens sichern ab', mmY(gl.gG)) + korBox('gross', nowM) + '</div>' +
@@ -425,6 +424,20 @@ function bwTable(last) {
     const done = ymi(b.monat) <= last;
     return '<tr' + (done ? ' style="opacity:.55"' : '') + '><td>' + mmY(ymi(b.monat)) + '</td><td class="kr-num ' + (b.betrag >= 0 ? 'kr-ok' : 'kr-bad') + '">' + (b.betrag >= 0 ? '+' : '−') + eur(Math.abs(b.betrag)) + '</td><td style="text-align:left">' + esc(b.notiz || '') + '</td><td>' + (done ? 'im Stand enthalten' : '<span class="kr-pill ok">geplant</span>') + '</td><td><button type="button" class="kr-x" data-kr="bwdel" data-id="' + esc(b.id) + '" aria-label="Eintrag löschen">×</button></td></tr>';
   }).join('') + '</tbody></table></div>';
+}
+
+// Schritte zum Sichern der Kredite in Klartext für „Was jetzt zu tun ist“
+function todoKredit(cur, gl, bK, nowM) {
+  const out = [], fehlt = cur.kNow - cur.netNow, park = cur.endK - bK;
+  if (nowM <= cur.eK) {
+    const wie = 'Insgesamt ' + eur(park) + ' in Cash oder Geldmarkt halten, vorhandenes Cash zählt mit. Mehr braucht ihr nicht: So viel ist am Stichtag ' + mmY(cur.eK) + ' noch offen, den Rest tilgt ihr bis dahin mit der Monatsrate.' + (bK ? ' Der Bausparer ist dabei schon abgezogen, ohne ihn wären es ' + eur(cur.endK) + '.' : '');
+    if (fehlt > 0 && nowM < gl.gK) {
+      out.push('<strong>Kleiner Kredit: noch nichts umschichten.</strong> Das ist erst dran, wenn euer Vermögen netto (aktuell ' + eur(cur.netNow) + ') die aktuelle Restschuld (' + eur(cur.kNow) + ') erreicht. Es fehlen noch ' + eur(fehlt) + '. Spätestens geht es aber ' + mmY(gl.gK) + ' los.');
+      out.push('<strong>Wenn es so weit ist:</strong> ' + wie);
+    } else out.push('<strong>Kleiner Kredit: jetzt sichern.</strong> ' + wie);
+  }
+  if (nowM <= cur.eG) out.push('<strong>Großer Kredit:</strong> ' + (nowM <= cur.eK ? 'kommt nach dem kleinen dran. Dafür braucht ihr zusätzlich ' : 'Dafür braucht ihr ') + eur(cur.endG) + ' am Stichtag ' + mmY(cur.eG) + '.');
+  return out;
 }
 
 function planTable(P, S) {
