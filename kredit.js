@@ -209,6 +209,7 @@ const CSS = `
 .kr-f{flex:1 1 190px;display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:600}
 .kr-f input{font:inherit;font-family:'JetBrains Mono',monospace;font-weight:400;padding:.55rem .7rem;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--bg);color:var(--ink);min-height:2.6rem;box-sizing:border-box;width:100%}
 .kr-todo div{padding:.25rem 0}
+.kr-link{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
 .kr-scroll{overflow-x:auto}
 .kr-x{border:0;background:none;color:var(--warning);cursor:pointer;font-size:1rem;padding:.2rem .5rem}
 details.kr-card>summary{cursor:pointer;font-family:'Fraunces',serif;font-size:1.1rem;font-weight:600}
@@ -357,7 +358,7 @@ function update() {
   const frist = P.bausparerFrist || 0, hasB = P.bausparerBetrag > 0 && isYm(P.bausparerMonat), kb = hasB ? ymi(P.bausparerMonat) - frist : 0;
   const todo = ['<strong>Am ' + tag + '. des Monats:</strong> ' + KN('cash') + ', ' + KN('tr') + ' und ' + KN('ing') + ' im Tab Guthaben eintragen.',
     ...todoKredit(cur, gl, bK, nowM)];
-  if (hasB && nowM <= kb) todo.push('<strong>Nur falls ihr den Bausparer für den kleinen Kredit nehmt:</strong> bis ' + mmY(kb) + ' die Auszahlung anstoßen (noch ' + (kb - nowM) + ' Monate). Nicht einfach kündigen, das kann den Bonuszins kosten. Wie das geht, steht im Tab Anleitung unter „Marias Bausparer und der Bonuszins“.');
+  if (hasB && nowM <= kb) todo.push('<strong>Nur falls ihr den Bausparer für den kleinen Kredit nehmt:</strong> bis ' + mmY(kb) + ' die Auszahlung anstoßen (noch ' + (kb - nowM) + ' Monate). Nicht einfach kündigen, das kann den Bonuszins kosten. ' + BONUS_LINK);
   todo.push('<strong>Jedes Jahr im Dezember:</strong> bis 15.12. prüfen, ob ihr eine Verlustbescheinigung braucht, und die Freistellungsaufträge fürs nächste Jahr verteilen.');
   $('kr-cards').innerHTML =
     '<div class="kr-card" style="flex:1 1 260px"><h3 class="kr-h">Kredit klein</h3>' + kv('Restschuld heute', eur(cur.kNow)) + kv('Restschuld am Stichtag', eur(cur.endK)) + kv('Zinsbindungsende', mmY(cur.eK)) + kv('Ablösbar ab', mOr(cur.firstK)) + kv('Spätestens sichern ab', mmY(gl.gK)) + korBox('klein', nowM) + '</div>' +
@@ -385,7 +386,7 @@ function update() {
     '3 · Gesichertes Geld zählt als Cash. Geldmarkt-ETF ist Cash, nicht Portfolio.',
     '4 · Notbremse: Falls bis ' + mmY(gl.gK) + ' (klein) bzw. ' + mmY(gl.gG) + ' (groß) nicht gedeckt, monatlich ' + eur(gl.mK) + ' bzw. ' + eur(gl.mG) + ' umschichten. Cash und Bausparer sind dabei angerechnet.',
     '5 · Zweiter Airbag: Bei Crash und günstigem Anschlusszins nicht ablösen, sondern Anschlussfinanzierung nehmen und Erholung abwarten.',
-    hasB ? '6 · Bausparer: Der niedrigere Parkbetrag gilt nur, wenn der Bausparer für den kleinen Kredit eingesetzt wird. Vorher klären, ob er dann zuteilungsreif ist und ob die Schwelle für den rückwirkend höheren Zins erreicht ist. Wenn Warten mehr bringt: vollen Betrag parken und den Bausparer in den Einstellungen auf 0 setzen.' : ''
+    hasB ? '6 · Bausparer: Der niedrigere Parkbetrag gilt nur, wenn der Bausparer für den kleinen Kredit eingesetzt wird. Vorher klären, ob er dann zuteilungsreif ist und ob die Schwelle für den rückwirkend höheren Zins erreicht ist. ' + BONUS_LINK + ' Wenn Warten mehr bringt: vollen Betrag parken und den Bausparer in den Einstellungen auf 0 setzen.' : ''
   ].filter(Boolean).map(t => '<div style="padding:.25rem 0">' + t + '</div>').join('');
 }
 
@@ -425,6 +426,9 @@ function bwTable(last) {
     return '<tr' + (done ? ' style="opacity:.55"' : '') + '><td>' + mmY(ymi(b.monat)) + '</td><td class="kr-num ' + (b.betrag >= 0 ? 'kr-ok' : 'kr-bad') + '">' + (b.betrag >= 0 ? '+' : '−') + eur(Math.abs(b.betrag)) + '</td><td style="text-align:left">' + esc(b.notiz || '') + '</td><td>' + (done ? 'im Stand enthalten' : '<span class="kr-pill ok">geplant</span>') + '</td><td><button type="button" class="kr-x" data-kr="bwdel" data-id="' + esc(b.id) + '" aria-label="Eintrag löschen">×</button></td></tr>';
   }).join('') + '</tbody></table></div>';
 }
+
+// Sprung zur Bonuszins-Tabelle im Tab „Anleitung“ (Ziel-ID steht in extras.js)
+const BONUS_LINK = '<button type="button" class="kr-link" data-x-go="hilfe" data-x-ziel="x-bonuszins">Bonuszins-Tabelle und Anleitung öffnen</button>';
 
 // Schritte zum Sichern der Kredite in Klartext für „Was jetzt zu tun ist“
 function todoKredit(cur, gl, bK, nowM) {

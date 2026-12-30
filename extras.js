@@ -522,7 +522,7 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
       card('Marias Bausparer und der Bonuszins', '<p><b>Kurz gesagt:</b> Liegen lassen und weiter besparen. Auf Post der Debeka zur Zuteilung nichts unterschreiben, ohne vorher hier nachzulesen.</p>' +
         '<ul><li><b>Worum es geht:</b> Wer am Ende auf das Bauspardarlehen verzichtet, bekommt einen höheren Zins, und zwar rückwirkend für die ganze Laufzeit seit 2004. Das Darlehen brauchen wir nicht, den Zins nehmen wir gern.</li>' +
         '<li><b>Warum Warten sich lohnt:</b> Der Zins hängt an der Bewertungszahl. Sie steht im Jahresauszug und wächst, solange der Vertrag läuft.</li></ul>' +
-        '<div class="x-scroll"><table class="x-table"><tbody><tr><td><b>Bewertungszahl</b></td><td><b>Zins rückwirkend</b></td><td><b>erreicht etwa</b></td></tr><tr><td>ab 2.400</td><td>3,5 %</td><td>2026</td></tr><tr><td>ab 4.000</td><td>4,0 %</td><td>2029/30</td></tr><tr><td>ab 6.000</td><td>4,5 %</td><td>2033</td></tr></tbody></table></div>' +
+        '<div class="x-scroll" id="x-bonuszins" style="scroll-margin-top:9rem"><table class="x-table"><tbody><tr><td><b>Bewertungszahl</b></td><td><b>Zins rückwirkend</b></td><td><b>erreicht etwa</b></td></tr><tr><td>ab 2.400</td><td>3,5 %</td><td>2026</td></tr><tr><td>ab 4.000</td><td>4,0 %</td><td>2029/30</td></tr><tr><td>ab 6.000</td><td>4,5 %</td><td>2033</td></tr></tbody></table></div>' +
         '<ul><li><b>Zuteilungsschreiben:</b> nicht annehmen und nicht auf das Darlehen verzichten, solange wir das Geld nicht brauchen. Beides kann den Vertrag beenden, und der Zins bleibt auf der bis dahin erreichten Stufe.</li>' +
         '<li><b>Sparrate:</b> Bucht die Debeka nicht mehr ab, selbst einen Dauerauftrag einrichten.</li>' +
         '<li><b>Für den kleinen Hauskredit (07/2032):</b> Dann gilt voraussichtlich die Stufe 4,0 %. Rund ein halbes Jahr vorher, bis 01/2032, bei der Debeka die Auszahlung mit Darlehensverzicht anstoßen. Nicht einfach kündigen, das kann den Bonus kosten.</li>' +
@@ -735,7 +735,11 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     if (hk) { if (hk.dataset.xDone) setErledigt(hk.dataset.xDone, hk.dataset.an === '1'); return; }
     if (t.dataset && t.dataset.xZeigfertig) { zeigErledigt = !zeigErledigt; renderUpcoming(); renderCockpit(); return; }
     const go = t.closest && t.closest('[data-x-go]');
-    if (go && typeof goTab === 'function') { goTab(go.dataset.xGo); return; }
+    if (go && typeof goTab === 'function') {
+      const zid = go.dataset.xZiel;
+      goTab(go.dataset.xGo, zid ? false : undefined);
+      if (zid) setTimeout(() => { const z = $(zid); if (z) z.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
+      return; }
     const cal = t.closest && t.closest('[data-x-cal]');
     if (cal) { calSel = Number(cal.dataset.xCal); renderCockpit(); return; }
     if (t.dataset && t.dataset.xSim) { setSim(t.dataset.xSim === '1'); return; }
