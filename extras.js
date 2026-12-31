@@ -560,11 +560,14 @@ body.x-readonly .checkbox, body.x-readonly #kredit-root input, body.x-readonly #
     const mit = ls.get('cf-verm-kredit') !== '0', p = state.kredit && state.kredit.params;
     const schuld = mit && p ? (Number(p.kleinSaldo) || 0) + (Number(p.grossSaldo) || 0) : 0;
     const sumF = (bis, f) => guthabenRows(bis).filter(r => f(r.inhaber)).reduce((a, r) => a + (r.typ === 'Schuld' ? -r.wert : r.wert), 0);
-    const box = (titel, f, abz) => { const v = last ? sumF(last, f) : 0, b = prevM ? sumF(prevM, f) : null, d = b == null ? null : v - b;
-      return '<div class="x-kpi"><div class="x-eyebrow">' + titel + '</div><div class="v">' + eur0(v - abz) + '</div><div class="d">' + (d == null ? '&nbsp;' : '<span class="' + (d >= 0 ? 'x-up' : 'x-down') + '">' + (d >= 0 ? '+' : '−') + eur0(Math.abs(d)) + '</span> Guthaben seit ' + mmY(prevM)) + (abz ? '<br>nach ' + eur0(abz) + ' Hauskrediten' : '') + '</div></div>'; };
+    // Veränderung nur über Konten, die schon im Vergleichsmonat einen Stand hatten; neu erfasste Konten sind kein Zuwachs.
+    const alt = {}; if (prevM) guthabenRows(prevM).forEach(r => { alt[r.id] = r.wert; });
+    const diff = f => { const rs = last && prevM ? guthabenRows(last).filter(r => f(r.inhaber) && alt[r.id] != null) : []; return rs.length ? rs.reduce((a, r) => a + (r.typ === 'Schuld' ? -1 : 1) * (r.wert - alt[r.id]), 0) : null; };
+    const box = (titel, f, abz) => { const v = last ? sumF(last, f) : 0, d = diff(f);
+      return '<div class="x-kpi"><div class="x-eyebrow">' + titel + '</div><div class="v">' + eur0(v - abz) + '</div><div class="d">' + (d == null ? (last ? 'Vergleich ab dem nächsten Monatsstand' : '&nbsp;') : '<span class="' + (d >= 0 ? 'x-up' : 'x-down') + '">' + (d >= 0 ? '+' : '−') + eur0(Math.abs(d)) + '</span> seit ' + mmY(prevM)) + (abz ? '<br>nach ' + eur0(abz) + ' Hauskrediten' : '') + '</div></div>'; };
     return '<div class="x-card"><label class="x-toggle"><input type="checkbox" data-x-vkredit="1"' + (mit ? ' checked' : '') + '> Hauskredite einrechnen</label>' +
       '<div class="x-grid">' + box(mit ? 'Gesamt netto' : 'Guthaben gesamt', () => true, schuld) + box('Maria und Martin', i => !istKind(i), schuld) + box('Pippa', i => i === 'Pippa', 0) + box('Lina', i => i === 'Lina', 0) + '</div>' +
-      '<p class="x-sub" style="margin:0.8rem 0 0">' + (last ? 'Stand ' + mmY(last) + ' · ' + ks.length + ' Konten. Die Veränderung zum Vormonat enthält Einzahlungen und neu erfasste Konten.' : 'Noch keine Stände eingetragen.') + '</p></div>';
+      '<p class="x-sub" style="margin:0.8rem 0 0">' + (last ? 'Stand ' + mmY(last) + ' · ' + ks.length + ' Konten. Die Veränderung enthält Einzahlungen. Verglichen werden nur Konten, die schon im früheren Monat einen Stand hatten.' : 'Noch keine Stände eingetragen.') + '</p></div>';
   }
   // Verlauf: laufendes Quartal monatsweise, abgeschlossene Quartale und Jahre als aufklappbare Zeile.
   // Unter jedem Wert die Veränderung zum vorherigen Stand: gesamt und „Markt“ ohne Sparraten und Depotkäufe.
