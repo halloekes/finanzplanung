@@ -483,3 +483,28 @@ body.x-readonly .p-edit { display: none !important; }
   try { renderPositionen = neu; } catch (e) { /* globale Funktion schon über window ersetzt */ }
   neu();
 })();
+
+// Abos: Fußzeile in Klartext, drei Zeilen statt einer gequetschten Zeile. Die Zahlen setzt weiter renderAbos().
+(function () {
+  'use strict';
+  const sum = document.getElementById('tf-sum-abos');
+  const box = sum && sum.closest('.tf-summary');
+  if (!box || box.classList.contains('tf-abos')) return;
+  const st = document.createElement('style');
+  st.textContent = `
+.tf-summary.tf-abos { display: flex; flex-direction: column; gap: 0.2rem; }
+.tf-abos .tf-line { display: block; }
+.tf-abos .tf-hint { color: var(--ink-soft); }
+`;
+  document.head.appendChild(st);
+  const ids = ['tf-count-abos', 'tf-sum-abos', 'tf-extra-abos', 'tf-pauschale-abos'];
+  const el = {}; ids.forEach(id => { el[id] = document.getElementById(id); });
+  if (ids.some(id => !el[id])) return;
+  box.classList.add('tf-abos');
+  box.textContent = '';
+  const zeile = (teile) => { const s = document.createElement('span'); s.className = 'tf-line'; teile.forEach(t => s.append(t)); box.appendChild(s); };
+  const hint = t => { const s = document.createElement('span'); s.className = 'tf-hint'; s.textContent = t; return s; };
+  zeile([el['tf-count-abos'], ' Abos kosten zusammen ', el['tf-sum-abos'], ' im Monat.']);
+  zeile(['Davon ', el['tf-pauschale-abos'], ' „in Pauschale“: ', hint('Sie laufen über ein Konto, das wir jeden Monat mit einer festen Pauschale füllen (z. B. bunq Lebenshaltung). Sie zählen deshalb nicht noch einmal.')]);
+  zeile(['Davon ', el['tf-extra-abos'], ' „extra“: ', hint('Sie gehen direkt vom Girokonto ab und zählen zusätzlich in die Ausgaben.')]);
+})();
