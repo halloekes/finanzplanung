@@ -420,6 +420,7 @@ body.x-readonly .p-edit { display: none !important; }
 .data-table tbody tr.vs-row .vs-ico { display: inline-flex; width: 1.25rem; justify-content: center; color: var(--ink-soft); }
 .data-table tbody tr.vs-row .vs-sub { font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.15rem; white-space: normal; }
 .data-table tbody tr.vs-row .cat-badge.cat-Versicherung { background: #efe9f6; color: #6a4f8a; }
+.data-table tbody tr.vs-row .cat-badge.cat-Abo { background: #e8eef6; color: #4a6487; }
 .data-table tbody tr.vs-row .vs-go { border: 1px solid var(--line-strong); background: transparent; border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.75rem; color: var(--ink); cursor: pointer; white-space: nowrap; }
 @media (max-width: 720px) {
   body.view-cards #table-positionen tbody tr.vs-divider { display: block; padding: 0; }
@@ -434,7 +435,7 @@ body.x-readonly .p-edit { display: none !important; }
     const f = (typeof tableState !== 'undefined' && tableState.positionen && tableState.positionen.filters) || {};
     const filterAktiv = Object.keys(f).some(k => f[k] !== '' && f[k] != null && !(k === 'kategorie' && f[k] === 'Versicherung'));
     if (filterAktiv) return false;
-    return !q || 'versicherungen schutz kapital'.includes(q) || q.includes('versicher');
+    return !q || 'versicherungen schutz kapital abos'.includes(q) || q.includes('versicher') || q.includes('abo');
   }
   function zeilen() {
     const vs = (state.versicherungen || []).map(v => ({ v, m: monatlich(v) })).filter(x => x.m > 0);
@@ -442,7 +443,6 @@ body.x-readonly .p-edit { display: none !important; }
       { titel: 'Versicherungen (Schutz)', text: 'Haftpflicht, Kranken-Zusatz, Risiko-Leben, BU und weitere', list: vs.filter(x => !x.v.kapitalbildend) },
       { titel: 'Versicherungen (Kapital)', text: 'Kapitalbildende Verträge, also Sparen über eine Versicherung', list: vs.filter(x => x.v.kapitalbildend) },
     ].filter(g => g.list.length);
-    if (!gruppen.length) return { html: '', sum: 0 };
     let sum = 0;
     const rows = gruppen.map(g => {
       const m = g.list.reduce((a, x) => a + x.m, 0); sum += m;
@@ -458,7 +458,26 @@ body.x-readonly .p-edit { display: none !important; }
         '<td class="col-actions"><button type="button" class="vs-go" data-x-go="versicherungen">Zu Versicherungen →</button></td></tr>';
     }).join('');
     const kopf = '<tr class="vs-divider"><td colspan="8">Aus dem Tab Versicherungen<span class="hint">Nur zur Vollständigkeit. Verträge und Beiträge pflegst du im Tab Versicherungen.</span></td></tr>';
-    return { html: kopf + rows, sum };
+    // Abos, die direkt von einem Konto ohne Umbuchung abgehen (z. B. ING DiBa Giro). Abos über ein per Umbuchung
+    // gefülltes Konto (z. B. bunq Lebenshaltungskonto) stecken schon in dieser Umbuchung und fehlen hier bewusst.
+    const pK = typeof pauschalKonten === 'function' ? pauschalKonten() : new Set();
+    const je = {};
+    (state.abos || []).forEach(a => { const m = monatlich(a); if (m > 0 && !pK.has(a.quellkonto)) { const k = a.quellkonto || 'ohne Quellkonto'; (je[k] = je[k] || []).push(m); } });
+    let aboHtml = '';
+    Object.keys(je).forEach(k => {
+      const m = je[k].reduce((a, b) => a + b, 0), n = je[k].length; sum += m;
+      aboHtml += '<tr class="vs-row" data-x-go="abos" title="Zum Tab Abos – dort werden die Abos gepflegt">' +
+        '<td class="col-checkbox"><span class="vs-ico" aria-hidden="true">↻</span></td>' +
+        '<td><div>Abos vom ' + esc(k) + ' · ' + n + (n === 1 ? ' Abo' : ' Abos') + '</div><div class="vs-sub">Diese Abos gehen direkt von diesem Konto ab und sind in keiner Umbuchung enthalten. Summe aus dem Tab Abos, nur dort ändern.</div></td>' +
+        '<td><span class="cat-badge cat-Abo">Abo</span></td>' +
+        '<td style="font-size: 0.85rem; color: var(--ink-muted);">' + esc(k) + '</td>' +
+        '<td class="col-num"></td>' +
+        '<td>umgerechnet monatlich</td>' +
+        '<td class="col-num"><strong>' + eur(m) + '</strong></td>' +
+        '<td class="col-actions"><button type="button" class="vs-go" data-x-go="abos">Zu Abos →</button></td></tr>';
+    });
+    if (aboHtml) aboHtml = '<tr class="vs-divider"><td colspan="8">Aus dem Tab Abos<span class="hint">Nur die Abos, die nicht schon über eine Umbuchung auf ein anderes Konto bezahlt werden. Gepflegt werden sie im Tab Abos.</span></td></tr>' + aboHtml;
+    return { html: (rows ? kopf + rows : '') + aboHtml, sum };
   }
   const orig = renderPositionen;
   const neu = function () {
@@ -473,8 +492,10 @@ body.x-readonly .p-edit { display: none !important; }
       if (sumEl) {
         const basis = (window.CF && typeof CF.numDe === 'function') ? Number(CF.numDe(sumEl.textContent.replace(/\u00a0/g, ' '))) : NaN;
         const pos = Number.isFinite(basis) ? basis : 0;
-        sumEl.textContent = eur(pos + z.sum) + ' inkl. Versicherungen';
-        sumEl.title = 'inklusive Versicherungen (' + eur(z.sum) + ')';
+        const ohneSuche = !(typeof searchQueries !== 'undefined' && (searchQueries.positionen || '').trim());
+        const gesamt = ohneSuche && typeof compute === 'function' ? compute().sumA : pos + z.sum;
+        sumEl.textContent = eur(gesamt) + ' inkl. Versicherungen und Abos';
+        sumEl.title = 'inklusive Versicherungen und Abos vom Girokonto (' + eur(z.sum) + ')';
       }
     } catch (err) { console.warn('Versicherungs-Sammelzeilen:', err); }
     return r;
