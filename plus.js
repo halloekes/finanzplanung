@@ -544,7 +544,20 @@ body.x-readonly .p-edit { display: none !important; }
            : 'Diese Abos zählen zusätzlich in die Ausgaben.') + '</span></span>');
     });
     text.innerHTML = zeilen.join('');
+    // Etiketten an den einzelnen Abos: Folge statt Fachwort. Der Kontoname steht schon direkt darüber.
+    document.querySelectorAll('#table-abos tbody tr[data-id]').forEach(tr => {
+      const a = (state.abos || []).find(x => x.id === tr.dataset.id), b = tr.querySelector('.abo-badge');
+      if (!a || !b) return;
+      const u = umbuchung[a.quellkonto];
+      b.textContent = u ? 'steckt in Umbuchung' : 'zählt zusätzlich';
+      b.title = u ? 'Wird vom ' + (a.quellkonto || '') + ' bezahlt. Das Konto wird per Umbuchung gefüllt (' + u.join(', ') + '), die schon in den Ausgaben steht.'
+                  : 'Geht direkt vom ' + (a.quellkonto || 'Konto') + ' ab und zählt zusätzlich in die Ausgaben.';
+    });
   }
+  document.querySelectorAll('select[data-filter-table="abos"][data-filter-col="zaehlt"] option').forEach(op => {
+    if (op.value === 'extra') op.textContent = 'zählt zusätzlich';
+    if (op.value === 'pauschale') op.textContent = 'steckt in Umbuchung';
+  });
   const orig = renderAbos;
   const neu = function () { const r = orig.apply(this, arguments); try { fuss(); } catch (err) { console.warn('Abo-Fußzeile:', err); } return r; };
   window.renderAbos = neu;
