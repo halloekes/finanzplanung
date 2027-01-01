@@ -14,6 +14,8 @@
 
   const st = document.createElement('style');
   st.textContent = `
+/* Tabellen auch auf Tablet und Handy quer seitlich wischbar, statt rechts abgeschnitten */
+.data-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .p-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.4rem 1.6rem; margin-top: 0.6rem; }
 .p-chart { min-width: 0; } .p-chart h4 { margin: 0; font-size: 0.92rem; font-weight: 600; }
 .p-chart .z { font-size: 0.76rem; color: var(--ink-muted); margin: 0.1rem 0 0.3rem; }
@@ -368,4 +370,39 @@ body.x-readonly .p-edit { display: none !important; }
   const vorher = window.render;
   window.render = function () { const r = vorher.apply(this, arguments); alles(); return r; };
   alles();
+})();
+
+// Suchfelder: ✕-Knopf zum schnellen Zurücksetzen (auch Esc), in allen Tabs mit Suche.
+(function () {
+  'use strict';
+  const st = document.createElement('style');
+  st.textContent = `
+.search-wrap { position: relative; display: inline-flex; align-items: center; }
+.search-wrap .search-box { padding-right: 2.4rem; }
+.search-box::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.search-clear { position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); width: 1.75rem; height: 1.75rem; border: 0; border-radius: 50%; background: var(--bg-subtle); color: var(--ink-muted); font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.search-clear:hover { color: var(--ink); background: var(--line); }
+.search-clear[hidden] { display: none; }
+@media (max-width: 720px) { .search-wrap { display: flex; width: 100%; } }
+`;
+  document.head.appendChild(st);
+  document.querySelectorAll('input.search-box').forEach(inp => {
+    if (inp.closest('.search-wrap')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'search-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'search-clear'; btn.textContent = '✕';
+    btn.title = 'Suche zurücksetzen'; btn.setAttribute('aria-label', 'Suche zurücksetzen');
+    wrap.appendChild(btn);
+    const sync = () => { btn.hidden = !inp.value; };
+    const clear = () => { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); sync(); };
+    btn.addEventListener('click', () => { clear(); inp.blur(); });
+    inp.addEventListener('input', sync);
+    inp.addEventListener('search', sync);
+    inp.addEventListener('keydown', e => { if (e.key === 'Escape' && inp.value) { e.preventDefault(); clear(); } });
+    document.addEventListener('click', e => { if (e.target.closest('.tab-btn, #bottom-nav, #nav-sheet')) setTimeout(sync, 0); });
+    sync();
+  });
 })();
