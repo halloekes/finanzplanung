@@ -484,27 +484,49 @@ body.x-readonly .p-edit { display: none !important; }
   neu();
 })();
 
-// Abos: Fußzeile in Klartext, drei Zeilen statt einer gequetschten Zeile. Die Zahlen setzt weiter renderAbos().
+// Abos: Fußzeile in Klartext, aufgeteilt nach dem Konto, von dem das Abo abgeht.
+// Konten, die jeden Monat per Umbuchung aus einer Position gefüllt werden (z. B. bunq Lebenshaltungskonto),
+// stecken schon über diese Umbuchung in den Ausgaben. Abos direkt vom Girokonto zählen zusätzlich.
 (function () {
   'use strict';
+  if (typeof renderAbos !== 'function' || typeof state === 'undefined') return;
   const sum = document.getElementById('tf-sum-abos');
   const box = sum && sum.closest('.tf-summary');
-  if (!box || box.classList.contains('tf-abos')) return;
+  if (!box) return;
   const st = document.createElement('style');
   st.textContent = `
-.tf-summary.tf-abos { display: flex; flex-direction: column; gap: 0.2rem; }
+.tf-summary.tf-abos { display: flex; flex-direction: column; gap: 0.25rem; }
 .tf-abos .tf-line { display: block; }
 .tf-abos .tf-hint { color: var(--ink-soft); }
+.tf-abos .tf-raw { display: none; }
 `;
   document.head.appendChild(st);
-  const ids = ['tf-count-abos', 'tf-sum-abos', 'tf-extra-abos', 'tf-pauschale-abos'];
-  const el = {}; ids.forEach(id => { el[id] = document.getElementById(id); });
-  if (ids.some(id => !el[id])) return;
   box.classList.add('tf-abos');
-  box.textContent = '';
-  const zeile = (teile) => { const s = document.createElement('span'); s.className = 'tf-line'; teile.forEach(t => s.append(t)); box.appendChild(s); };
-  const hint = t => { const s = document.createElement('span'); s.className = 'tf-hint'; s.textContent = t; return s; };
-  zeile([el['tf-count-abos'], ' Abos kosten zusammen ', el['tf-sum-abos'], ' im Monat.']);
-  zeile(['Davon ', el['tf-pauschale-abos'], ' „in Pauschale“: ', hint('Sie laufen über ein Konto, das wir jeden Monat mit einer festen Pauschale füllen (z. B. bunq Lebenshaltung). Sie zählen deshalb nicht noch einmal.')]);
-  zeile(['Davon ', el['tf-extra-abos'], ' „extra“: ', hint('Sie gehen direkt vom Girokonto ab und zählen zusätzlich in die Ausgaben.')]);
+  const raw = document.createElement('span'); raw.className = 'tf-raw';
+  while (box.firstChild) raw.appendChild(box.firstChild);
+  box.appendChild(raw);
+  const text = document.createElement('span'); text.className = 'tf-lines'; box.appendChild(text);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const zitat = l => l.map(x => '„' + esc(x) + '“').join(', ');
+  function fuss() {
+    const aktive = (state.abos || []).filter(a => a.aktiv);
+    const gesamt = aktive.reduce((s, a) => s + monatlich(a), 0);
+    const umbuchung = {};
+    state.positionen.filter(p => gilt(p) && p.zielkonto).forEach(p => { (umbuchung[p.zielkonto] = umbuchung[p.zielkonto] || []).push(p.bezeichnung); });
+    const je = {};
+    aktive.forEach(a => { const k = a.quellkonto || 'ohne Quellkonto'; je[k] = (je[k] || 0) + monatlich(a); });
+    const zeilen = ['<span class="tf-line"><span class="tf-count">' + aktive.length + '</span> Abos kosten zusammen <span class="tf-sum">' + fmtEur(gesamt) + '</span> im Monat.</span>'];
+    Object.keys(je).sort((x, y) => je[y] - je[x]).forEach(k => {
+      const u = umbuchung[k];
+      zeilen.push('<span class="tf-line">Davon <span class="tf-sum">' + fmtEur(je[k]) + '</span> vom ' + esc(k) + ': <span class="tf-hint">' +
+        (u ? 'Dieses Konto wird jeden Monat per Umbuchung gefüllt (' + zitat(u) + '). Die Umbuchung steht schon in den Ausgaben, diese Abos zählen deshalb nicht zusätzlich.'
+           : 'Diese Abos zählen zusätzlich in die Ausgaben.') + '</span></span>');
+    });
+    text.innerHTML = zeilen.join('');
+  }
+  const orig = renderAbos;
+  const neu = function () { const r = orig.apply(this, arguments); try { fuss(); } catch (err) { console.warn('Abo-Fußzeile:', err); } return r; };
+  window.renderAbos = neu;
+  try { renderAbos = neu; } catch (e) { /* schon über window ersetzt */ }
+  neu();
 })();
