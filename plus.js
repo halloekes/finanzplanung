@@ -406,3 +406,80 @@ body.x-readonly .p-edit { display: none !important; }
     sync();
   });
 })();
+
+// Ausgaben & Sparen: Versicherungen als zwei Sammelzeilen am Ende der Liste (Schutz, Kapital).
+// Reine Anzeige. Die Werte kommen live aus dem Tab Versicherungen und werden nur dort gepflegt.
+(function () {
+  'use strict';
+  if (typeof renderPositionen !== 'function' || typeof state === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `
+.data-table tbody tr.vs-divider td { padding: 0.6rem 1rem; background: var(--bg-subtle); border-top: 1px solid var(--line-strong); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.data-table tbody tr.vs-divider .hint { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-soft); margin-left: 0.6rem; }
+.data-table tbody tr.vs-row { cursor: pointer; background: rgba(0,0,0,0.015); }
+.data-table tbody tr.vs-row .vs-ico { display: inline-flex; width: 1.25rem; justify-content: center; color: var(--ink-soft); }
+.data-table tbody tr.vs-row .vs-sub { font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.15rem; white-space: normal; }
+.data-table tbody tr.vs-row .cat-badge.cat-Versicherung { background: #efe9f6; color: #6a4f8a; }
+.data-table tbody tr.vs-row .vs-go { border: 1px solid var(--line-strong); background: transparent; border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.75rem; color: var(--ink); cursor: pointer; white-space: nowrap; }
+@media (max-width: 720px) {
+  body.view-cards #table-positionen tbody tr.vs-divider { display: block; padding: 0; }
+  body.view-cards #table-positionen tbody tr.vs-divider td { display: block; position: static; padding: 0.6rem 0.8rem; font-size: 0.7rem; }
+}
+`;
+  document.head.appendChild(st);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const eur = n => (typeof fmtEur === 'function' ? fmtEur(n) : n.toFixed(2) + ' €');
+  function sichtbar() {
+    const q = (typeof searchQueries !== 'undefined' && searchQueries.positionen || '').trim().toLowerCase();
+    const f = (typeof tableState !== 'undefined' && tableState.positionen && tableState.positionen.filters) || {};
+    const filterAktiv = Object.keys(f).some(k => f[k] !== '' && f[k] != null && !(k === 'kategorie' && f[k] === 'Versicherung'));
+    if (filterAktiv) return false;
+    return !q || 'versicherungen schutz kapital'.includes(q) || q.includes('versicher');
+  }
+  function zeilen() {
+    const vs = (state.versicherungen || []).map(v => ({ v, m: monatlich(v) })).filter(x => x.m > 0);
+    const gruppen = [
+      { titel: 'Versicherungen (Schutz)', text: 'Haftpflicht, Kranken-Zusatz, Risiko-Leben, BU und weitere', list: vs.filter(x => !x.v.kapitalbildend) },
+      { titel: 'Versicherungen (Kapital)', text: 'Kapitalbildende Verträge, also Sparen über eine Versicherung', list: vs.filter(x => x.v.kapitalbildend) },
+    ].filter(g => g.list.length);
+    if (!gruppen.length) return { html: '', sum: 0 };
+    let sum = 0;
+    const rows = gruppen.map(g => {
+      const m = g.list.reduce((a, x) => a + x.m, 0); sum += m;
+      const n = g.list.length;
+      return '<tr class="vs-row" data-x-go="versicherungen" title="Zum Tab Versicherungen – dort werden die Verträge gepflegt">' +
+        '<td class="col-checkbox"><span class="vs-ico" aria-hidden="true">🛡</span></td>' +
+        '<td><div>' + esc(g.titel) + ' · ' + n + (n === 1 ? ' Vertrag' : ' Verträge') + '</div><div class="vs-sub">' + esc(g.text) + '. Summe aus dem Tab Versicherungen, nur dort ändern.</div></td>' +
+        '<td><span class="cat-badge cat-Versicherung">Versicherung</span></td>' +
+        '<td style="font-size: 0.85rem; color: var(--ink-muted);"><span style="color: var(--ink-soft); font-style: italic;">je Vertrag, siehe Tab</span></td>' +
+        '<td class="col-num"></td>' +
+        '<td>umgerechnet monatlich</td>' +
+        '<td class="col-num"><strong>' + eur(m) + '</strong></td>' +
+        '<td class="col-actions"><button type="button" class="vs-go" data-x-go="versicherungen">Zu Versicherungen →</button></td></tr>';
+    }).join('');
+    const kopf = '<tr class="vs-divider"><td colspan="8">Aus dem Tab Versicherungen<span class="hint">Nur zur Vollständigkeit. Verträge und Beiträge pflegst du im Tab Versicherungen.</span></td></tr>';
+    return { html: kopf + rows, sum };
+  }
+  const orig = renderPositionen;
+  const neu = function () {
+    const r = orig.apply(this, arguments);
+    try {
+      if (!sichtbar()) return r;
+      const tbody = document.querySelector('#table-positionen tbody'); if (!tbody) return r;
+      const z = zeilen(); if (!z.html) return r;
+      if (tbody.querySelector('td.empty-state')) tbody.innerHTML = '';
+      tbody.insertAdjacentHTML('beforeend', z.html);
+      const sumEl = document.getElementById('tf-sum-positionen');
+      if (sumEl) {
+        const basis = (window.CF && typeof CF.numDe === 'function') ? Number(CF.numDe(sumEl.textContent.replace(/\u00a0/g, ' '))) : NaN;
+        const pos = Number.isFinite(basis) ? basis : 0;
+        sumEl.textContent = eur(pos + z.sum) + ' inkl. Versicherungen';
+        sumEl.title = 'inklusive Versicherungen (' + eur(z.sum) + ')';
+      }
+    } catch (err) { console.warn('Versicherungs-Sammelzeilen:', err); }
+    return r;
+  };
+  window.renderPositionen = neu;
+  try { renderPositionen = neu; } catch (e) { /* globale Funktion schon über window ersetzt */ }
+  neu();
+})();
